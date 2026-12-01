@@ -1,0 +1,5 @@
+tests/
+node_modules/
+.build-check.js
+*.log
+.DS_Store
