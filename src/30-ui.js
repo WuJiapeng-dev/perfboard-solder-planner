@@ -1,0 +1,1437 @@
+/* ==========================================================================
+   30 · 界面：面板、对话框、工具栏、指针交互与快捷键
+   ========================================================================== */
+
+const els = {
+  toolGroup: document.getElementById('toolGroup'),
+  contextBar: document.getElementById('contextBar'),
+  libList: document.getElementById('libList'),
+  inspector: document.getElementById('inspector'),
+  netList: document.getElementById('netList'),
+  netCount: document.getElementById('netCount'),
+  bgControls: document.getElementById('bgControls'),
+  bgFile: document.getElementById('bgFile'),
+  bgOpacity: document.getElementById('bgOpacity'),
+  bgOpacityVal: document.getElementById('bgOpacityVal'),
+  dropzone: document.getElementById('dropzone'),
+  jsonFile: document.getElementById('jsonFile'),
+  coach: document.getElementById('coach'),
+  saveChip: document.getElementById('saveChip'),
+  saveText: document.getElementById('saveText'),
+  panelLeft: document.getElementById('panelLeft'),
+  panelRight: document.getElementById('panelRight'),
+  scrim: document.getElementById('scrim'),
+  confirmDlg: document.getElementById('confirmDlg'),
+  customDlg: document.getElementById('customDlg'),
+  miniGrid: document.getElementById('miniGrid'),
+  toasts: document.getElementById('toasts'),
+  stage: document.getElementById('stage')
+};
+
+const ICON = {
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6.5 7l1 13h9l1-13M9 7V4h6v3"/></svg>',
+  rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
+  cursor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l6.2 16 2.3-6.4L20 10.2 5 3z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+
+let ctxKey = '';
+let confirmCb = null;
+let customDraft = null;
+let pointer = { down: false, mode: null, start: null, last: null, moved: false };
+let lastFocus = null;
+
+/* ------------------------------ 提示条 ------------------------------ */
+
+function toast(msg, kind) {
+  if (!els.toasts) return;
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind ? ' is-' + kind : '');
+  el.textContent = msg;
+  els.toasts.appendChild(el);
+  while (els.toasts.children.length > 3) els.toasts.firstElementChild.remove();
+  setTimeout(() => {
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 220);
+  }, 2600);
+}
+
+/* ------------------------------ 确认框 ------------------------------ */
+
+function askConfirm(title, msg, onOk, okText) {
+  if (!els.confirmDlg) { if (window.confirm(msg)) onOk(); return; }
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('btnConfirmYes').textContent = okText || '确定';
+  confirmCb = onOk;
+  if (els.confirmDlg.open) els.confirmDlg.close();
+  els.confirmDlg.showModal();
+}
+
+function closeConfirm() {
+  confirmCb = null;
+  if (els.confirmDlg && els.confirmDlg.open) els.confirmDlg.close();
+}
+
+/* ------------------------------ 保存 / 历史 UI ------------------------------ */
+
+function setSaveUI(kind, msg) {
+  if (!els.saveChip) return;
+  els.saveChip.classList.toggle('is-saving', kind === 'saving');
+  els.saveChip.classList.toggle('is-error', kind === 'error');
+  if (els.saveText) {
+    els.saveText.textContent = msg || (kind === 'saving' ? '保存中…' : kind === 'error' ? '保存失败' : '已保存');
+  }
+}
+
+function syncHistoryUI() {
+  const undoBtn = document.getElementById('btnUndo');
+  const redoBtn = document.getElementById('btnRedo');
+  const delBtn = document.getElementById('btnDelete');
+  if (undoBtn) undoBtn.disabled = !history.undo.length;
+  if (redoBtn) redoBtn.disabled = !history.redo.length;
+  if (delBtn) delBtn.disabled = !selection;
+}
+
+/* ------------------------------ 工具切换 ------------------------------ */
+
+function setTool(next) {
+  if (draft) cancelDraftTrace();
+  if (placing) placing = null;
+  if (drag) drag = null;
+  tool = next;
+  if (next !== 'select') {
+    selection = null;
+    highlightNet = null;
+  }
+  hoverGhost = null;
+  updateToolUI();
+  renderLibrary();
+  renderContextBar(true);
+  renderOverlay();
+  renderInspector();
+  renderNetList();
+  syncHistoryUI();
+}
+
+function updateToolUI() {
+  $$('.tool', els.toolGroup).forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+  });
+  boardSvg.dataset.tool = placing ? 'place' : tool;
+  if (placing) boardSvg.dataset.tool = 'place';
+}
+
+function startPlacing(def) {
+  if (draft) cancelDraftTrace();
+  placing = { def, rot: 0 };
+  tool = 'select';
+  selection = null;
+  highlightNet = null;
+  hoverGhost = null;
+  updateToolUI();
+  renderLibrary();
+  renderContextBar(true);
+  renderOverlay();
+  renderInspector();
+  closeDrawers();
+  toast(`放置「${def.name}」：在板上点一下，R 旋转，Esc 取消`);
+}
+
+/* ------------------------------ 上下文工具条 ------------------------------ */
+
+function netOptionsHTML() {
+  const nets = collectNets();
+  return nets.map((n) => `<option value="${esc(n.name)}"></option>`).join('');
+}
+
+function netChipsInner(limit) {
+  const nets = collectNets();
+  if (!nets.length) return '';
+  return nets.slice(0, limit || 6).map((n) =>
+    `<button class="chip" type="button" data-net="${esc(n.name)}" aria-label="使用网络 ${esc(n.name)}"><span class="chip-dot" style="background:${netColor(n.name)}"></span>${esc(n.name)}</button>`
+  ).join('');
+}
+
+function renderContextBar(force) {
+  const el = els.contextBar;
+  if (!el) return;
+  let key = 'idle';
+  if (placing) key = `place:${placing.def.id}:${placing.rot}`;
+  else if (tool === 'pad') key = `pad:${padMode}`;
+  else if (tool === 'solder' || tool === 'jumper') key = `${tool}:${draft ? draft.pts.length : 0}`;
+  else if (tool === 'occupy') key = 'occupy';
+  if (!force && key === ctxKey) { updateNetDatalist(); return; }
+  ctxKey = key;
+
+  if (placing) {
+    el.hidden = false;
+    el.innerHTML = `
+      <span class="ctx-label">放置元件</span>
+      <span class="ctx-hint"><b>${esc(placing.def.name)}</b> · ${placing.def.w} × ${placing.def.h} 格 · ${placing.def.pins.length} 脚</span>
+      <button class="btn btn-sm btn-ghost" type="button" data-ctx="rotate">${ICON.rotate} 旋转 90°</button>
+      <button class="btn btn-sm btn-ghost" type="button" data-ctx="cancel">取消</button>
+      <span class="ctx-hint">连续放置，Esc 退出</span>`;
+    return;
+  }
+  if (tool === 'pad') {
+    el.hidden = false;
+    el.innerHTML = `
+      <span class="ctx-label">焊盘网络</span>
+      <input class="ctx-input" id="padNetInput" list="netOptions" type="text" maxlength="24"
+        placeholder="如 GND / VCC" value="${esc(padNet)}" aria-label="当前网络名">
+      <datalist id="netOptions">${netOptionsHTML()}</datalist>
+      <div class="seg" role="group" aria-label="焊盘模式">
+        <button class="seg-btn" type="button" data-padmode="add" aria-pressed="${padMode === 'add'}">设为焊盘</button>
+        <button class="seg-btn" type="button" data-padmode="remove" aria-pressed="${padMode === 'remove'}">移除焊盘</button>
+      </div>
+      <div class="ctx-chips" id="ctxChips" aria-label="已有网络">${netChipsInner(5)}</div>
+      <span class="ctx-hint">点孔或拖动连续标记</span>`;
+    return;
+  }
+  if (tool === 'solder' || tool === 'jumper') {
+    el.hidden = false;
+    const isSolder = tool === 'solder';
+    el.innerHTML = `
+      <span class="ctx-label" style="color:${isSolder ? 'var(--c-copper-2)' : 'var(--c-primary-3)'}">${isSolder ? '焊锡走线' : '飞线'}</span>
+      <span class="ctx-hint">${draft
+        ? `已放 <b>${draft.pts.length}</b> 个点 · 点下一个孔继续，Enter 完成`
+        : '点第一个孔开始，连续点多孔形成一条线'}</span>
+      <button class="btn btn-sm btn-primary" type="button" data-ctx="done" ${draft ? '' : 'disabled'}>完成</button>
+      <button class="btn btn-sm btn-ghost" type="button" data-ctx="cancel" ${draft ? '' : 'disabled'}>取消</button>`;
+    return;
+  }
+  if (tool === 'occupy') {
+    el.hidden = false;
+    el.innerHTML = `<span class="ctx-label">占用格</span>
+      <span class="ctx-hint">从一个孔拖到另一个孔，先框出这个元件要占的位置</span>
+      <span class="ctx-hint">松开后再用焊盘工具定义焊盘</span>`;
+    return;
+  }
+  el.hidden = true;
+  el.innerHTML = '';
+}
+
+function updateNetDatalist() {
+  const dl = document.getElementById('netOptions');
+  if (dl) dl.innerHTML = netOptionsHTML();
+  const chips = document.getElementById('ctxChips');
+  if (chips) chips.innerHTML = netChipsInner(5);
+}
+
+/* ------------------------------ 元件库 ------------------------------ */
+
+function renderLibrary() {
+  const groups = new Map();
+  LIB.forEach((d) => {
+    if (!groups.has(d.group)) groups.set(d.group, []);
+    groups.get(d.group).push(d);
+  });
+  const parts = [];
+  groups.forEach((items, name) => {
+    parts.push(`<section class="lib-group"><h3>${esc(name)}</h3>`);
+    items.forEach((d) => {
+      parts.push(`<div class="lib-item">
+        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-lib="${d.id}" aria-label="放置 ${esc(d.name)}">
+          <span class="lib-thumb" aria-hidden="true">${libThumbSVG(d)}</span>
+          <span class="lib-text">
+            <strong>${esc(d.name)}</strong>
+            <em>${esc(d.spec)}</em>
+            <small>${esc(d.note)}</small>
+          </span>
+        </button>
+      </div>`);
+    });
+    parts.push('</section>');
+  });
+
+  if (state.customDefs.length) {
+    parts.push('<section class="lib-group"><h3>自定义</h3>');
+    state.customDefs.forEach((d) => {
+      parts.push(`<div class="lib-item">
+        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-def="${d.id}" aria-label="放置自定义元件 ${esc(d.name)}">
+          <span class="lib-thumb" aria-hidden="true">${libThumbSVG({ ...d, kind: 'custom' })}</span>
+          <span class="lib-text">
+            <strong>${esc(d.name)}</strong>
+            <em>${d.w}×${d.h} 格 · ${d.pins.length} 脚</em>
+            <small>自定义元件</small>
+          </span>
+        </button>
+        <button class="lib-del" type="button" data-del-def="${d.id}" aria-label="删除自定义元件 ${esc(d.name)}">${ICON.trash}</button>
+      </div>`);
+    });
+    parts.push('</section>');
+  }
+  els.libList.innerHTML = parts.join('');
+}
+
+/* ------------------------------ 属性面板 ------------------------------ */
+
+function renderInspector() {
+  if (!els.inspector) return;
+  let html = '';
+  if (!selection) {
+    html = `<div class="insp-empty">
+      <div class="insp-empty-head">
+        <span class="insp-empty-icon">${ICON.cursor}</span>
+        <div>
+          <h3>未选中对象</h3>
+          <p>点画布上的元件、焊盘或走线，这里会显示可编辑属性。</p>
+        </div>
+      </div>
+      <div class="kv-grid">
+        <div class="kv"><b>${state.cols * state.rows}</b><span>孔位总数</span></div>
+        <div class="kv"><b>${state.components.length}</b><span>元件</span></div>
+        <div class="kv"><b>${state.traces.length}</b><span>走线</span></div>
+        <div class="kv"><b>${collectNets().length}</b><span>网络</span></div>
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" data-act="demo">载入 NE555 示例</button>
+    </div>`;
+  } else if (selection.type === 'component') {
+    const c = state.components.find((x) => x.uid === selection.uid);
+    if (!c) { selection = null; return renderInspector(); }
+    const g = compGeom(c);
+    const pins = compAbsPins(c);
+    const badge = c.occupy ? '占位' : (c.ref || '元件');
+    html = `<div class="prop-head">
+      <div class="prop-title">
+        <span class="ref-badge ${c.occupy ? '' : 'is-blue'}">${esc(badge)}</span>
+        <div><strong>${esc(c.name)}</strong><small>${g.w} × ${g.h} 格${c.occupy ? '' : ` · ${pins.length} 脚`}</small></div>
+      </div>
+      <button class="btn btn-danger-soft btn-icon btn-sm" type="button" data-act="delete" aria-label="删除该元件">${ICON.trash}</button>
+    </div>`;
+    if (c.occupy || c.libId.startsWith('custom') || !LIB_BY_ID[c.libId]) {
+      html += `<div class="field" style="margin-bottom:10px">
+        <label for="compName">名称</label>
+        <input id="compName" data-field="compName" type="text" maxlength="24" value="${esc(c.name)}">
+      </div>`;
+    }
+    html += `<div class="prop-rows">
+      <div class="prop-row"><span>位置</span><b>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行</b></div>
+      <div class="prop-row"><span>旋转</span><span class="btn-row"><button class="mini-btn" type="button" data-act="rotate">${ICON.rotate.replace('<svg', '<svg style="width:12px;height:12px;display:inline-block;vertical-align:-2px"')} 旋转 90°</button></span></div>
+    </div>`;
+    if (c.kind === 'header') {
+      html += `<div class="field" style="margin-top:10px">
+        <label for="headerCount">针数（2–20）</label>
+        <input id="headerCount" data-field="headerCount" type="number" min="2" max="20" value="${g.pins.length}" inputmode="numeric">
+      </div>`;
+    }
+    if (c.occupy) {
+      html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或自动连线。</p>`;
+    } else {
+      html += `<div class="prop-section">
+        <div class="prop-section-title"><span>引脚网络</span><span class="pill">${pins.length}</span></div>
+        <div class="pin-table">${pins.map((p) => {
+          const pad = state.pads[padKey(p.x, p.y)];
+          return `<div class="pin-row">
+            <span class="pin-no">${p.num != null ? esc(p.num) : ''}</span>
+            <input class="pin-net" data-pin="${p.num}" type="text" maxlength="24" value="${esc(pad ? pad.net : '')}"
+              placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
+          </div>`;
+        }).join('')}</div>
+        <p class="field-hint" style="margin-top:6px">填相同的网络名（如 GND、VCC）即可被自动连线。</p>
+      </div>`;
+    }
+  } else if (selection.type === 'trace') {
+    const t = state.traces.find((x) => x.uid === selection.uid);
+    if (!t) { selection = null; return renderInspector(); }
+    const isSolder = t.kind === 'solder';
+    html = `<div class="prop-head">
+      <div class="prop-title">
+        <span class="ref-badge ${isSolder ? 'is-copper' : 'is-blue'}">${isSolder ? '焊锡' : '飞线'}</span>
+        <div><strong>${isSolder ? '焊锡走线' : '飞线跨接'}</strong><small>${t.pts.length} 个点 · ${traceLength(t)} 格</small></div>
+      </div>
+      <button class="btn btn-danger-soft btn-icon btn-sm" type="button" data-act="delete" aria-label="删除走线">${ICON.trash}</button>
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <label for="traceNet">网络名（用于冲突检查）</label>
+      <input id="traceNet" data-field="traceNet" type="text" maxlength="24" value="${esc(t.net)}" placeholder="未命名">
+    </div>
+    <p class="pane-hint">拖动走线本体可整体平移；拖动白色圆点可移拐点；双击拐点删除该点。</p>`;
+  } else if (selection.type === 'pad') {
+    const p = state.pads[selection.key];
+    if (!p) { selection = null; return renderInspector(); }
+    const { x, y } = parseKey(selection.key);
+    html = `<div class="prop-head">
+      <div class="prop-title">
+        <span class="ref-badge is-copper">焊盘</span>
+        <div><strong>第 ${x + 1} 列 · 第 ${y + 1} 行</strong><small>${p.source === 'pin' ? '元件引脚焊盘' : '手动焊盘'}</small></div>
+      </div>
+      <button class="btn btn-danger-soft btn-icon btn-sm" type="button" data-act="delete" aria-label="删除焊盘">${ICON.trash}</button>
+    </div>
+    <div class="field">
+      <label for="padNetOne">网络名</label>
+      <input id="padNetOne" data-field="padNet" type="text" maxlength="24" value="${esc(p.net)}" placeholder="如 GND">
+      <p class="field-hint">留空表示焊盘存在但暂不参与自动连线。</p>
+    </div>`;
+  }
+  els.inspector.innerHTML = html;
+  syncHistoryUI();
+}
+
+/* ------------------------------ 网络列表 ------------------------------ */
+
+function renderNetList() {
+  if (!els.netList) return;
+  const nets = collectNets();
+  if (highlightNet && !nets.some((n) => n.name === highlightNet)) highlightNet = null;
+  els.netCount.textContent = String(nets.length);
+  if (!nets.length) {
+    els.netList.innerHTML = `<p class="pane-empty">还没有网络。用「焊盘」工具给孔位命名，同名焊盘才能自动连线。</p>`;
+    return;
+  }
+  els.netList.innerHTML = nets.map((n) => `
+    <button class="net-row" type="button" data-net-row="${esc(n.name)}" aria-pressed="${highlightNet === n.name}">
+      <span class="net-dot" style="--h:${hueOf(n.name)}" aria-hidden="true"></span>
+      <span class="net-name">${esc(n.name)}</span>
+      <span class="net-count">${n.pads.length}</span>
+    </button>`).join('');
+}
+
+/* ------------------------------ 底图面板 ------------------------------ */
+
+function renderBgPanel() {
+  if (!els.bgControls) return;
+  const has = !!state.bg.data;
+  els.bgControls.hidden = !has;
+  if (has) {
+    const v = Math.round(state.bg.opacity * 100);
+    els.bgOpacity.value = String(v);
+    els.bgOpacityVal.textContent = v + '%';
+    const span = els.dropzone.querySelector('span');
+    if (span) span.innerHTML = '<b>更换截图</b> · 点击选择文件';
+  } else {
+    const span = els.dropzone.querySelector('span');
+    if (span) span.innerHTML = '<b>上传截图</b> 或拖到这里';
+  }
+  els.dropzone.classList.toggle('has-image', has);
+}
+
+function syncBoardInputs() {
+  const c = document.getElementById('colsInput');
+  const r = document.getElementById('rowsInput');
+  if (c) c.value = String(state.cols);
+  if (r) r.value = String(state.rows);
+}
+
+function updateCoach() {
+  if (!els.coach) return;
+  const show = !coachDismissed && state.components.length === 0 && state.traces.length === 0;
+  els.coach.hidden = !show;
+}
+
+/* ------------------------------ 抽屉 ------------------------------ */
+
+function openDrawer(panel, btn) {
+  closeDrawers();
+  if (!panel) return;
+  panel.classList.add('is-open');
+  els.scrim.hidden = false;
+  lastFocus = btn || null;
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  setTimeout(() => {
+    const close = panel.querySelector('[data-close-panel]');
+    if (close) close.focus();
+  }, 40);
+}
+
+function closeDrawers() {
+  [els.panelLeft, els.panelRight].forEach((p) => p && p.classList.remove('is-open'));
+  if (els.scrim) els.scrim.hidden = true;
+  const b1 = document.getElementById('btnOpenLib');
+  const b2 = document.getElementById('btnOpenInspector');
+  if (b1) b1.setAttribute('aria-expanded', 'false');
+  if (b2) b2.setAttribute('aria-expanded', 'false');
+}
+
+/* ------------------------------ 自定义元件 ------------------------------ */
+
+function customPinsSorted() {
+  if (!customDraft) return [];
+  const keys = Array.from(customDraft.pins);
+  keys.sort((a, b) => {
+    const [ax, ay] = a.split(',').map(Number);
+    const [bx, by] = b.split(',').map(Number);
+    return ay - by || ax - bx;
+  });
+  return keys.map((k, i) => {
+    const [dx, dy] = k.split(',').map(Number);
+    return { dx, dy, num: i + 1 };
+  });
+}
+
+function renderMiniGrid() {
+  if (!customDraft) return;
+  const { w, h } = customDraft;
+  const pins = new Map();
+  customPinsSorted().forEach((p) => pins.set(p.dx + ',' + p.dy, p.num));
+  els.miniGrid.style.setProperty('--w', String(w));
+  const cells = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = x + ',' + y;
+      const num = pins.get(k);
+      cells.push(`<button class="mini-cell" type="button" data-cell="${k}" aria-pressed="${num != null}" aria-label="第 ${x + 1} 列第 ${y + 1} 行${num != null ? '，引脚 ' + num : ''}">${num != null ? num : ''}</button>`);
+    }
+  }
+  els.miniGrid.innerHTML = cells.join('');
+  document.getElementById('cPinCount').textContent = `${pins.size} 脚`;
+}
+
+function openCustomDialog() {
+  customDraft = { name: '', w: 4, h: 4, pins: new Set() };
+  document.getElementById('cName').value = '';
+  document.getElementById('cW').value = '4';
+  document.getElementById('cH').value = '4';
+  renderMiniGrid();
+  if (!els.customDlg.open) els.customDlg.showModal();
+  setTimeout(() => document.getElementById('cName').focus(), 60);
+}
+
+function closeCustomDialog() {
+  if (els.customDlg.open) els.customDlg.close();
+  customDraft = null;
+}
+
+/* ------------------------------ 指针交互 ------------------------------ */
+
+function svgPointFromEvent(e) {
+  const pt = boardSvg.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  const ctm = boardSvg.getScreenCTM();
+  if (!ctm) return null;
+  const p = pt.matrixTransform(ctm.inverse());
+  return { x: p.x, y: p.y };
+}
+
+function cellFromPoint(p) {
+  return {
+    x: Math.round((p.x - MX - PITCH / 2) / PITCH),
+    y: Math.round((p.y - MY - PITCH / 2) / PITCH)
+  };
+}
+
+function inBoard(g) {
+  return g.x >= 0 && g.y >= 0 && g.x < state.cols && g.y < state.rows;
+}
+
+function hitComponent(g) {
+  for (let i = state.components.length - 1; i >= 0; i--) {
+    const c = state.components[i];
+    const r = compRect(c);
+    if (g.x >= r.x && g.x < r.x + r.w && g.y >= r.y && g.y < r.y + r.h) return c;
+  }
+  return null;
+}
+
+function hitTrace(p) {
+  let best = null, bd = 9;
+  state.traces.forEach((t) => {
+    if (!t.pts || t.pts.length < 2) return;
+    for (let i = 0; i < t.pts.length - 1; i++) {
+      const d = distToSegment(p, t.pts[i], t.pts[i + 1]);
+      if (d < bd) { bd = d; best = t; }
+    }
+  });
+  return best;
+}
+
+function selectOnly(sel) {
+  selection = sel;
+  renderOverlay();
+  renderInspector();
+  syncHistoryUI();
+}
+
+function paintPadAt(g, first) {
+  if (!inBoard(g)) return;
+  const snap = first ? snapshot() : null;
+  const changed = applyPadAt(g.x, g.y);
+  if (changed) {
+    if (snap) pushUndo(snap);
+    renderScene();
+    renderOverlay();
+    renderNetList();
+    updateNetDatalist();
+    scheduleSave();
+  }
+}
+
+function onPointerDown(e) {
+  if (e.button != null && e.button !== 0) return;
+  if (document.querySelector('dialog[open]')) return;
+  const p = svgPointFromEvent(e);
+  if (!p) return;
+  const g = cellFromPoint(p);
+
+  if (placing) {
+    if (!inBoard(g)) return;
+    const ok = placeComponent(placing.def, g.x, g.y, placing.rot);
+    if (ok) {
+      hoverGhost = null;
+      renderOverlay();
+    }
+    return;
+  }
+
+  if (tool === 'pad') {
+    if (!inBoard(g)) return;
+    pointer.down = true;
+    pointer.mode = 'pad';
+    pointer.last = padKey(g.x, g.y);
+    paintPadAt(g, true);
+    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
+
+  if (tool === 'occupy') {
+    if (!inBoard(g)) return;
+    pointer.down = true;
+    pointer.mode = 'occupy';
+    drag = { type: 'occupy', start: g, end: g };
+    renderOverlay();
+    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
+
+  if (tool === 'solder' || tool === 'jumper') {
+    if (!inBoard(g)) return;
+    const kind = tool;
+    if (!draft) {
+      draft = { kind, pts: [g], cursor: null };
+    } else {
+      if (draft.kind !== kind) draft.kind = kind;
+      const last = draft.pts[draft.pts.length - 1];
+      if (last.x === g.x && last.y === g.y) {
+        finishDraftTrace();
+        return;
+      }
+      if (draft.pts.length >= 3 && draft.pts[0].x === g.x && draft.pts[0].y === g.y) {
+        finishDraftTrace();
+        return;
+      }
+      draft.pts.push(g);
+      draft.cursor = null;
+    }
+    renderOverlay();
+    renderContextBar();
+    return;
+  }
+
+  // 选择工具
+  const vertexEl = e.target.closest ? e.target.closest('.vertex') : null;
+  if (vertexEl) {
+    const t = state.traces.find((x) => x.uid === vertexEl.dataset.trace);
+    if (t) {
+      selection = { type: 'trace', uid: t.uid };
+      renderInspector();
+      drag = {
+        type: 'vertex', uid: t.uid, index: parseInt(vertexEl.dataset.vertex, 10),
+        snap: snapshot(), moved: false
+      };
+      pointer.down = true;
+      pointer.mode = 'vertex';
+      try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      return;
+    }
+  }
+
+  const comp = hitComponent(g);
+  const pad = inBoard(g) ? padAt(g.x, g.y) : null;
+
+  if (comp && !comp.occupy) {
+    selection = { type: 'component', uid: comp.uid };
+    renderOverlay();
+    renderInspector();
+    syncHistoryUI();
+    drag = {
+      type: 'comp', uid: comp.uid, snap: snapshot(),
+      offsetX: g.x - comp.x, offsetY: g.y - comp.y,
+      nets: pinNetsMap(comp), moved: false
+    };
+    pointer.down = true;
+    pointer.mode = 'comp';
+    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
+  if (pad && pad.source === 'manual') {
+    selection = { type: 'pad', key: padKey(g.x, g.y) };
+    renderOverlay();
+    renderInspector();
+    syncHistoryUI();
+    return;
+  }
+  if (comp) {
+    selection = { type: 'component', uid: comp.uid };
+    renderOverlay();
+    renderInspector();
+    syncHistoryUI();
+    drag = {
+      type: 'comp', uid: comp.uid, snap: snapshot(),
+      offsetX: g.x - comp.x, offsetY: g.y - comp.y,
+      nets: pinNetsMap(comp), moved: false
+    };
+    pointer.down = true;
+    pointer.mode = 'comp';
+    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
+  const tr = hitTrace(p);
+  if (tr) {
+    selection = { type: 'trace', uid: tr.uid };
+    renderOverlay();
+    renderInspector();
+    syncHistoryUI();
+    drag = {
+      type: 'trace', uid: tr.uid, snap: snapshot(), start: g,
+      orig: tr.pts.map((q) => ({ ...q })), moved: false
+    };
+    pointer.down = true;
+    pointer.mode = 'trace';
+    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    return;
+  }
+
+  selection = null;
+  renderOverlay();
+  renderInspector();
+  syncHistoryUI();
+}
+
+function onPointerMove(e) {
+  const p = svgPointFromEvent(e);
+  if (!p) return;
+  const g = cellFromPoint(p);
+
+  if (!pointer.down) {
+    if (placing) {
+      if (inBoard(g)) {
+        const comp = makeComp(placing.def, g.x, g.y, placing.rot);
+        hoverGhost = { comp, valid: placementValid(comp) };
+      } else {
+        hoverGhost = null;
+      }
+      renderOverlay();
+      return;
+    }
+    if ((tool === 'solder' || tool === 'jumper') && draft) {
+      if (inBoard(g)) {
+        draft.cursor = g;
+        renderOverlay();
+      }
+      return;
+    }
+    if (tool === 'occupy' && drag && drag.type === 'occupy') {
+      drag.end = g;
+      renderOverlay();
+    }
+    return;
+  }
+
+  if (pointer.mode === 'pad') {
+    if (!inBoard(g)) return;
+    const k = padKey(g.x, g.y);
+    if (k === pointer.last) return;
+    pointer.last = k;
+    paintPadAt(g, false);
+    return;
+  }
+
+  if (pointer.mode === 'occupy' && drag && drag.type === 'occupy') {
+    drag.end = { x: clamp(g.x, 0, state.cols - 1), y: clamp(g.y, 0, state.rows - 1) };
+    renderOverlay();
+    return;
+  }
+
+  if (pointer.mode === 'comp' && drag && drag.type === 'comp') {
+    const c = state.components.find((x) => x.uid === drag.uid);
+    if (!c) return;
+    const nx = clamp(g.x - drag.offsetX, 0, state.cols - 1);
+    const ny = clamp(g.y - drag.offsetY, 0, state.rows - 1);
+    if (tryMoveComponent(c, nx, ny, drag.nets)) {
+      drag.moved = true;
+      renderScene();
+      renderOverlay();
+      renderContextBar();
+    }
+    return;
+  }
+
+  if (pointer.mode === 'trace' && drag && drag.type === 'trace') {
+    const t = state.traces.find((x) => x.uid === drag.uid);
+    if (!t) return;
+    const dx = g.x - drag.start.x;
+    const dy = g.y - drag.start.y;
+    t.pts = drag.orig.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+    if (t.pts.some((q) => q.x < 0 || q.y < 0 || q.x >= state.cols || q.y >= state.rows)) {
+      t.pts = drag.orig.map((q) => ({ ...q }));
+      return;
+    }
+    drag.moved = dx !== 0 || dy !== 0;
+    t.auto = false;
+    renderScene();
+    renderOverlay();
+    return;
+  }
+
+  if (pointer.mode === 'vertex' && drag && drag.type === 'vertex') {
+    const t = state.traces.find((x) => x.uid === drag.uid);
+    if (!t || !t.pts[drag.index]) return;
+    if (!inBoard(g)) return;
+    t.pts[drag.index] = { x: g.x, y: g.y };
+    t.auto = false;
+    drag.moved = true;
+    renderScene();
+    renderOverlay();
+  }
+}
+
+function onPointerUp(e) {
+  if (!pointer.down) {
+    return;
+  }
+  const mode = pointer.mode;
+  pointer.down = false;
+  pointer.mode = null;
+  pointer.last = null;
+
+  if (mode === 'pad') {
+    afterChange();
+    return;
+  }
+
+  if (mode === 'occupy') {
+    const d = drag;
+    drag = null;
+    if (!d || d.type !== 'occupy') { renderOverlay(); return; }
+    const x = Math.min(d.start.x, d.end.x);
+    const y = Math.min(d.start.y, d.end.y);
+    const w = Math.abs(d.end.x - d.start.x) + 1;
+    const h = Math.abs(d.end.y - d.start.y) + 1;
+    if (w < 1 || h < 1) { renderOverlay(); return; }
+    const count = state.components.filter((c) => c.occupy).length + 1;
+    const def = { id: 'occupy', name: `占用块 ${count}`, w, h, pins: [], kind: 'occupy' };
+    const c = makeComp(def, x, y, 0, { occupy: true, name: `占用块 ${count}` });
+    if (!placementValid(c)) {
+      toast('这块地方放不下，换个范围', 'error');
+      renderOverlay();
+      return;
+    }
+    pushUndo();
+    state.components.push(c);
+    selection = { type: 'component', uid: c.uid };
+    afterChange();
+    toast('占用块已创建，用「焊盘」工具在块内点孔定义焊盘');
+    return;
+  }
+
+  if (mode === 'comp' && drag && drag.type === 'comp') {
+    const moved = drag.moved;
+    const snap = drag.snap;
+    drag = null;
+    if (moved) {
+      pushUndo(snap);
+      afterChange();
+    } else {
+      renderOverlay();
+      renderInspector();
+      syncHistoryUI();
+    }
+    return;
+  }
+
+  if (mode === 'trace' && drag && drag.type === 'trace') {
+    const moved = drag.moved;
+    const snap = drag.snap;
+    drag = null;
+    if (moved) {
+      pushUndo(snap);
+      afterChange();
+    } else {
+      renderOverlay();
+    }
+    return;
+  }
+
+  if (mode === 'vertex' && drag && drag.type === 'vertex') {
+    const t = state.traces.find((x) => x.uid === drag.uid);
+    const moved = drag.moved;
+    const snap = drag.snap;
+    drag = null;
+    if (t && moved) {
+      t.pts = t.pts.filter((p, i) => i === 0 || p.x !== t.pts[i - 1].x || p.y !== t.pts[i - 1].y);
+      if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+      if (t.pts.length < 2) {
+        applyState(JSON.parse(snap), { silent: true });
+        toast('走线至少保留两个点', 'error');
+        return;
+      }
+      pushUndo(snap);
+      afterChange();
+    } else {
+      renderOverlay();
+    }
+    return;
+  }
+  drag = null;
+}
+
+/* ------------------------------ 事件绑定 ------------------------------ */
+
+function bindEvents() {
+  // 工具条
+  els.toolGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tool');
+    if (!btn) return;
+    setTool(btn.dataset.tool);
+  });
+
+  document.getElementById('btnAuto').addEventListener('click', autoRoute);
+  document.getElementById('btnCheck').addEventListener('click', showDesignCheck);
+  document.getElementById('btnCheckClose').addEventListener('click', () => document.getElementById('checkDlg').close());
+  document.getElementById('btnCheckOk').addEventListener('click', () => document.getElementById('checkDlg').close());
+  document.getElementById('checkDlg').addEventListener('click', (e) => {
+    if (e.target.id === 'checkDlg') e.target.close();
+  });
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnDelete').addEventListener('click', deleteSelection);
+
+  // 板子尺寸
+  document.getElementById('boardForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cols = document.getElementById('colsInput').value;
+    const rows = document.getElementById('rowsInput').value;
+    regenerateBoard(cols, rows);
+  });
+
+  // 元件库
+  els.libList.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del-def]');
+    if (del) {
+      e.stopPropagation();
+      const id = del.dataset.delDef;
+      const def = state.customDefs.find((d) => d.id === id);
+      if (!def) return;
+      askConfirm('删除自定义元件？', `「${def.name}」会从元件库移除，已放在板上的元件不受影响。`, () => {
+        pushUndo();
+        state.customDefs = state.customDefs.filter((d) => d.id !== id);
+        renderLibrary();
+        scheduleSave();
+        toast('自定义元件已删除');
+      }, '删除');
+      return;
+    }
+    const libBtn = e.target.closest('[data-lib]');
+    if (libBtn) {
+      const def = LIB_BY_ID[libBtn.dataset.lib];
+      if (def) startPlacing(def);
+      return;
+    }
+    const defBtn = e.target.closest('[data-def]');
+    if (defBtn) {
+      const def = state.customDefs.find((d) => d.id === defBtn.dataset.def);
+      if (def) startPlacing({ ...def, kind: 'custom', prefix: 'U' });
+    }
+  });
+
+  document.getElementById('btnCustom').addEventListener('click', openCustomDialog);
+  document.getElementById('btnCustomClose').addEventListener('click', closeCustomDialog);
+  document.getElementById('btnCustomCancel').addEventListener('click', closeCustomDialog);
+  document.getElementById('confirmDlg').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('confirmDlg')) closeConfirm();
+  });
+  document.getElementById('btnConfirmNo').addEventListener('click', closeConfirm);
+  document.getElementById('btnConfirmYes').addEventListener('click', () => {
+    const cb = confirmCb;
+    closeConfirm();
+    if (cb) cb();
+  });
+
+  // 自定义元件表单
+  document.getElementById('customForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!customDraft) return;
+    const name = (document.getElementById('cName').value || '').trim() || '自定义元件';
+    const pins = customPinsSorted();
+    if (!pins.length) {
+      toast('至少点一个格子放引脚', 'error');
+      return;
+    }
+    const def = {
+      id: uid('def'),
+      name: name.slice(0, 24),
+      w: customDraft.w,
+      h: customDraft.h,
+      pins
+    };
+    pushUndo();
+    state.customDefs.push(def);
+    renderLibrary();
+    scheduleSave();
+    closeCustomDialog();
+    startPlacing({ ...def, kind: 'custom', prefix: 'U' });
+    toast(`自定义元件「${def.name}」已加入元件库`, 'ok');
+  });
+
+  document.getElementById('cW').addEventListener('change', (e) => {
+    if (!customDraft) return;
+    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    e.target.value = String(customDraft.w);
+    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
+      const [x, y] = k.split(',').map(Number);
+      return x < customDraft.w && y < customDraft.h;
+    }));
+    renderMiniGrid();
+  });
+  document.getElementById('cH').addEventListener('change', (e) => {
+    if (!customDraft) return;
+    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    e.target.value = String(customDraft.h);
+    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
+      const [x, y] = k.split(',').map(Number);
+      return x < customDraft.w && y < customDraft.h;
+    }));
+    renderMiniGrid();
+  });
+  els.miniGrid.addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    if (!cell || !customDraft) return;
+    const k = cell.dataset.cell;
+    if (customDraft.pins.has(k)) customDraft.pins.delete(k);
+    else customDraft.pins.add(k);
+    renderMiniGrid();
+  });
+
+  // 上下文工具条（事件委托）
+  els.contextBar.addEventListener('input', (e) => {
+    if (e.target.id === 'padNetInput') padNet = e.target.value;
+  });
+  els.contextBar.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-net]');
+    if (chip) {
+      padNet = chip.dataset.net;
+      const input = document.getElementById('padNetInput');
+      if (input) input.value = padNet;
+      return;
+    }
+    const modeBtn = e.target.closest('[data-padmode]');
+    if (modeBtn) {
+      padMode = modeBtn.dataset.padmode;
+      renderContextBar(true);
+      return;
+    }
+    const act = e.target.closest('[data-ctx]');
+    if (!act) return;
+    if (act.dataset.ctx === 'done') finishDraftTrace();
+    if (act.dataset.ctx === 'cancel') {
+      if (placing) { placing = null; hoverGhost = null; updateToolUI(); renderContextBar(true); renderLibrary(); renderOverlay(); }
+      else cancelDraftTrace();
+    }
+    if (act.dataset.ctx === 'rotate') {
+      if (placing) {
+        placing.rot = (placing.rot + 90) % 360;
+        hoverGhost = null;
+        renderContextBar(true);
+        renderLibrary();
+      }
+    }
+  });
+
+  // 属性面板（事件委托）
+  els.inspector.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]');
+    if (!act) return;
+    if (act.dataset.act === 'delete') deleteSelection();
+    if (act.dataset.act === 'rotate') rotateSelected();
+    if (act.dataset.act === 'demo') loadDemo();
+  });
+  els.inspector.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.dataset.field === 'compName') {
+      if (!selection || selection.type !== 'component') return;
+      const c = state.components.find((x) => x.uid === selection.uid);
+      if (!c) return;
+      pushUndo();
+      c.name = (el.value || '').trim().slice(0, 24) || c.name;
+      renderScene();
+      renderInspector();
+      renderLibrary();
+      scheduleSave();
+      return;
+    }
+    if (el.dataset.field === 'headerCount') {
+      if (!selection || selection.type !== 'component') return;
+      const c = state.components.find((x) => x.uid === selection.uid);
+      if (c) resizeHeader(c, el.value);
+      return;
+    }
+    if (el.dataset.field === 'traceNet') {
+      if (!selection || selection.type !== 'trace') return;
+      const t = state.traces.find((x) => x.uid === selection.uid);
+      if (!t) return;
+      pushUndo();
+      t.net = normNet(el.value);
+      renderScene();
+      renderOverlay();
+      scheduleSave();
+      return;
+    }
+    if (el.dataset.field === 'padNet') {
+      if (!selection || selection.type !== 'pad') return;
+      pushUndo();
+      setPadNet(selection.key, el.value);
+      return;
+    }
+    if (el.classList.contains('pin-net')) {
+      if (!selection || selection.type !== 'component') return;
+      const c = state.components.find((x) => x.uid === selection.uid);
+      if (!c) return;
+      const num = parseInt(el.dataset.pin, 10);
+      const pin = compAbsPins(c).find((p) => p.num === num);
+      if (!pin) return;
+      pushUndo();
+      const k = padKey(pin.x, pin.y);
+      if (state.pads[k]) state.pads[k].net = normNet(el.value);
+      else state.pads[k] = { net: normNet(el.value), source: 'pin', owner: c.uid, pin: num };
+      renderScene();
+      renderOverlay();
+      renderNetList();
+      renderContextBar();
+      scheduleSave();
+    }
+  });
+
+  // 网络列表
+  els.netList.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-net-row]');
+    if (!row) return;
+    const name = row.dataset.netRow;
+    highlightNet = highlightNet === name ? null : name;
+    renderNetList();
+    renderOverlay();
+  });
+
+  // 底图
+  els.dropzone.addEventListener('click', () => els.bgFile.click());
+  els.dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.bgFile.click();
+    }
+  });
+  els.bgFile.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) useImageFile(f);
+    e.target.value = '';
+  });
+  els.bgOpacity.addEventListener('input', (e) => {
+    const v = clamp(parseInt(e.target.value, 10) || 0, 0, 100);
+    state.bg.opacity = v / 100;
+    els.bgOpacityVal.textContent = v + '%';
+    const g = document.getElementById('pcbBgImage');
+    if (g) g.setAttribute('opacity', String(state.bg.opacity));
+    scheduleSave();
+  });
+  document.getElementById('btnBgPaste').addEventListener('click', pasteFromClipboard);
+  document.getElementById('btnBgRemove').addEventListener('click', removeBg);
+
+  // 文件
+  document.getElementById('btnExportJson').addEventListener('click', exportJSON);
+  document.getElementById('btnImportJson').addEventListener('click', () => els.jsonFile.click());
+  document.getElementById('btnExportPng').addEventListener('click', exportPNG);
+  document.getElementById('btnDemo').addEventListener('click', loadDemo);
+  document.getElementById('btnClear').addEventListener('click', clearBoard);
+  document.getElementById('btnReset').addEventListener('click', resetAll);
+  els.jsonFile.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importJSONFile(f);
+    e.target.value = '';
+  });
+
+  // 焊锡面视图
+  const solderBtn = document.getElementById('btnSolderView');
+  solderBtn.addEventListener('click', () => {
+    const on = !boardSvg.classList.contains('solder-view');
+    boardSvg.classList.toggle('solder-view', on);
+    solderBtn.setAttribute('aria-pressed', String(on));
+    solderBtn.classList.toggle('is-on', on);
+    toast(on ? '焊锡面视图：元件变透明，方便检查背面走线' : '已回到元件面视图');
+  });
+
+  // 缩放
+  document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(zoom * 1.15));
+  document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(zoom / 1.15));
+  document.getElementById('btnZoomFit').addEventListener('click', fitZoom);
+  zoomValueEl.addEventListener('click', () => setZoom(1));
+
+  // 新手提示
+  document.getElementById('btnCoachClose').addEventListener('click', () => {
+    coachDismissed = true;
+    try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
+    updateCoach();
+  });
+  document.getElementById('btnCoachDemo').addEventListener('click', loadDemo);
+
+  // 抽屉
+  document.getElementById('btnOpenLib').addEventListener('click', (e) => openDrawer(els.panelLeft, e.currentTarget));
+  document.getElementById('btnOpenInspector').addEventListener('click', (e) => openDrawer(els.panelRight, e.currentTarget));
+  $$('[data-close-panel]').forEach((b) => b.addEventListener('click', closeDrawers));
+  els.scrim.addEventListener('click', closeDrawers);
+
+  // 画布指针
+  boardSvg.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  boardSvg.addEventListener('pointerleave', () => {
+    if (!pointer.down && (placing || (draft && !draft.pts.length))) {
+      if (placing) {
+        hoverGhost = null;
+        renderOverlay();
+      }
+    }
+  });
+  boardSvg.addEventListener('contextmenu', (e) => {
+    // 放置元件时右键 = Esc，直接取消
+    if (placing) {
+      e.preventDefault();
+      placing = null;
+      hoverGhost = null;
+      updateToolUI();
+      renderContextBar(true);
+      renderLibrary();
+      renderOverlay();
+      toast('已取消放置');
+      return;
+    }
+    if (draft) {
+      e.preventDefault();
+      finishDraftTrace();
+      return;
+    }
+    if (selection) {
+      e.preventDefault();
+      selection = null;
+      renderOverlay();
+      renderInspector();
+      syncHistoryUI();
+    }
+  });
+  boardSvg.addEventListener('dblclick', (e) => {
+    if (tool === 'solder' || tool === 'jumper') {
+      if (draft) finishDraftTrace();
+      return;
+    }
+    const v = e.target.closest ? e.target.closest('.vertex') : null;
+    if (v && selection && selection.type === 'trace') {
+      const t = state.traces.find((x) => x.uid === selection.uid);
+      if (!t) return;
+      if (t.pts.length <= 2) {
+        toast('至少保留两个点，可直接删除整条走线', 'error');
+        return;
+      }
+      const idx = parseInt(v.dataset.vertex, 10);
+      pushUndo();
+      t.pts.splice(idx, 1);
+      if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+      t.auto = false;
+      afterChange();
+      toast('已删除拐点');
+    }
+  });
+
+  // 滚轮缩放（Ctrl / Cmd）
+  canvasScroll.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.92));
+    }
+  }, { passive: false });
+
+  // 拖拽底图
+  ['dragover', 'dragenter'].forEach((ev) => {
+    els.stage.addEventListener(ev, (e) => {
+      e.preventDefault();
+      els.dropzone.classList.add('is-over');
+    });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    els.stage.addEventListener(ev, (e) => {
+      if (ev === 'dragleave') {
+        els.dropzone.classList.remove('is-over');
+        return;
+      }
+      e.preventDefault();
+      els.dropzone.classList.remove('is-over');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f && f.type.startsWith('image/')) useImageFile(f);
+      else if (f) toast('请拖入 PNG / JPG 图片', 'error');
+    });
+  });
+
+  // 粘贴截图
+  document.addEventListener('paste', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) {
+          e.preventDefault();
+          useImageFile(f);
+          return;
+        }
+      }
+    }
+  });
+
+  // 键盘
+  document.addEventListener('keydown', onKeyDown);
+
+  // 对话框点击遮罩关闭
+  [els.customDlg, els.confirmDlg].forEach((dlg) => {
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) {
+        if (dlg === els.confirmDlg) closeConfirm();
+        else closeCustomDialog();
+      }
+    });
+  });
+
+  // 窗口尺寸变化：关闭抽屉
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (window.innerWidth > 1140) closeDrawers();
+    }, 120);
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (saveStateLabel === 'saving') saveNow();
+  });
+}
+
+/* ------------------------------ 键盘 ------------------------------ */
+
+function onKeyDown(e) {
+  const tag = (e.target && e.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+  const dialogOpen = !!document.querySelector('dialog[open]');
+
+  if (dialogOpen) {
+    if (e.key === 'Escape') {
+      if (els.confirmDlg.open) closeConfirm();
+      else if (els.customDlg.open) closeCustomDialog();
+    }
+    return;
+  }
+
+  if (typing) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+
+  const mod = e.ctrlKey || e.metaKey;
+
+  if (mod && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    redo();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveNow();
+    toast('已保存到本机浏览器', 'ok');
+    return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selection) {
+      e.preventDefault();
+      deleteSelection();
+    }
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (placing) {
+      placing = null;
+      hoverGhost = null;
+      updateToolUI();
+      renderContextBar(true);
+      renderLibrary();
+      renderOverlay();
+      return;
+    }
+    if (draft) { cancelDraftTrace(); return; }
+    if (selection) {
+      selection = null;
+      renderOverlay();
+      renderInspector();
+      syncHistoryUI();
+      return;
+    }
+    closeDrawers();
+    return;
+  }
+  if (e.key === 'Enter') {
+    if (draft) {
+      e.preventDefault();
+      finishDraftTrace();
+    }
+    return;
+  }
+  if (e.key.toLowerCase() === 'r' && !mod) {
+    if (placing) {
+      placing.rot = (placing.rot + 90) % 360;
+      hoverGhost = null;
+      renderContextBar(true);
+      renderOverlay();
+      return;
+    }
+    if (selection && selection.type === 'component') {
+      rotateSelected();
+      return;
+    }
+  }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (selection && selection.type === 'component') {
+      const c = state.components.find((x) => x.uid === selection.uid);
+      if (!c) return;
+      e.preventDefault();
+      const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      const nets = pinNetsMap(c);
+      const oldX = c.x, oldY = c.y;
+      c.x += dx; c.y += dy;
+      if (!placementValid(c, c.uid)) {
+        c.x = oldX; c.y = oldY;
+        return;
+      }
+      pushUndo();
+      syncCompPads(c, nets);
+      afterChange();
+      return;
+    }
+  }
+
+  if (e.key === '+' || e.key === '=') { setZoom(zoom * 1.1); return; }
+  if (e.key === '-' || e.key === '_') { setZoom(zoom / 1.1); return; }
+
+  const map = { v: 'select', o: 'occupy', p: 'pad', s: 'solder', j: 'jumper' };
+  const t = map[e.key.toLowerCase()];
+  if (t) {
+    setTool(t);
+  }
+}
