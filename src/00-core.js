@@ -1,0 +1,536 @@
+/* ==========================================================================
+   00 · 核心：常量、工具、元件库定义、状态、几何
+   ========================================================================== */
+
+const APP_VERSION = 1;
+const STORE_KEY = 'perfboard.studio.v1';
+const HINT_KEY = 'perfboard.studio.hint';
+const PITCH = 26;
+const MX = 34;          // 画布左右留白（含行号）
+const MY = 30;          // 画布上下留白（含列号）
+const PAD_R = 7.4;
+const HOLE_R = 3.15;
+const MIN_COLS = 4, MAX_COLS = 60;
+const MIN_ROWS = 4, MAX_ROWS = 40;
+const HISTORY_LIMIT = 40;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[m]));
+const padKey = (x, y) => x + ',' + y;
+const parseKey = (k) => {
+  const [x, y] = String(k).split(',').map(Number);
+  return { x, y };
+};
+let uidSeq = 0;
+const uid = (p = 'u') => p + (++uidSeq).toString(36) + Math.random().toString(36).slice(2, 5);
+
+function px(x) { return MX + (x + 0.5) * PITCH; }
+function py(y) { return MY + (y + 0.5) * PITCH; }
+function gridW() { return MX * 2 + state.cols * PITCH; }
+function gridH() { return MY * 2 + state.rows * PITCH; }
+
+function hueOf(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
+  return h;
+}
+function netColor(net) {
+  return `hsl(${hueOf(net)} 60% 44%)`;
+}
+function netColorSoft(net) {
+  return `hsl(${hueOf(net)} 68% 52% / 0.16)`;
+}
+
+/* ------------------------------ 元件库定义 ------------------------------ */
+
+function dipPins(per, h) {
+  // 标准 DIP 俯视：引脚沿两条长边排列，1 脚在左上，逆时针编号
+  const pins = [];
+  for (let i = 0; i < per; i++) pins.push({ dx: i, dy: 0, num: i + 1 });
+  for (let i = 0; i < per; i++) pins.push({ dx: per - 1 - i, dy: h - 1, num: per + i + 1 });
+  return pins;
+}
+function rowPins(n, w, h, bottom) {
+  const pins = [];
+  for (let i = 0; i < n; i++) pins.push({ dx: i, dy: bottom ? h - 1 : 0, num: i + 1 });
+  for (let i = 0; i < n; i++) pins.push({ dx: w - 1 - i, dy: bottom ? 0 : h - 1, num: n + i + 1 });
+  return pins;
+}
+
+const LIB = [];
+
+function addLib(o) { LIB.push(o); return o; }
+
+addLib({
+  id: 'twopin', group: '基础', name: '两脚元件', kind: 'twopin', prefix: 'E',
+  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
+  spec: '2 格 · 2 脚', note: '通用两脚元件，脚距 1 格'
+});
+addLib({
+  id: 'resistor', group: '基础', name: '电阻', kind: 'resistor', prefix: 'R',
+  w: 6, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 5, dy: 0, num: 2 }],
+  spec: '6 格 · 2 脚', note: '左右各占 2 格，中间跨空 2 格'
+});
+addLib({
+  id: 'crystal', group: '基础', name: '晶振', kind: 'crystal', prefix: 'X',
+  w: 3, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 }],
+  spec: '3 格 · 2 脚', note: '两脚之间空 1 格'
+});
+addLib({
+  id: 'led', group: '基础', name: 'LED', kind: 'led', prefix: 'D',
+  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1, label: 'A' }, { dx: 1, dy: 0, num: 2, label: 'K' }],
+  spec: '2 格 · 2 脚', note: '长脚为正极（A），短脚负极（K）'
+});
+addLib({
+  id: 'cap', group: '基础', name: '电容', kind: 'cap', prefix: 'C',
+  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
+  spec: '2 格 · 2 脚', note: '陶瓷 / 薄膜电容，2.54mm 脚距'
+});
+addLib({
+  id: 'tact', group: '基础', name: '轻触按键', kind: 'tact', prefix: 'SW',
+  w: 3, h: 3,
+  pins: [
+    { dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 },
+    { dx: 0, dy: 2, num: 3 }, { dx: 2, dy: 2, num: 4 }
+  ],
+  spec: '3×3 格 · 4 脚', note: '6×6 轻触键，四角引脚（按网格折算）'
+});
+addLib({
+  id: 'header4', group: '基础', name: '排针', kind: 'header', prefix: 'J',
+  w: 4, h: 1, pins: [0, 1, 2, 3].map((i) => ({ dx: i, dy: 0, num: i + 1 })),
+  spec: '1×4 格 · 4 脚', note: '单排针，放置后可在属性里改针数'
+});
+
+[
+  [8, 4, false], [16, 8, false], [20, 10, false], [40, 20, true]
+].forEach(([n, per, wide]) => {
+  addLib({
+    id: 'dip' + n, group: '芯片', name: `DIP-${n} 芯片`, kind: 'dip', prefix: 'U',
+    w: per, h: wide ? 7 : 4, pins: dipPins(per, wide ? 7 : 4),
+    spec: `${per}×${wide ? 7 : 4} 格 · ${n} 脚`,
+    note: wide ? '宽体 0.6″：两边各 20 脚，两排相距 6 格' : `窄体 0.3″：每排 ${per} 脚，两排相距 3 格`
+  });
+});
+
+addLib({
+  id: 'seg10', group: '显示', name: '数码管（10 脚）', kind: 'seg', prefix: 'DP',
+  w: 5, h: 6, pins: rowPins(5, 5, 6, true),
+  spec: '5×6 格 · 10 脚', note: '上下各 5 脚，单位数码管'
+});
+addLib({
+  id: 'matrix16', group: '显示', name: '点阵（16 脚）', kind: 'matrix', prefix: 'MX',
+  w: 8, h: 8, pins: rowPins(8, 8, 8, true),
+  spec: '8×8 格 · 16 脚', note: '8×8 点阵，上下各 8 脚'
+});
+addLib({
+  id: 'matrix20', group: '显示', name: '点阵（20 脚）', kind: 'matrix', prefix: 'MX',
+  w: 10, h: 8, pins: rowPins(10, 10, 8, true),
+  spec: '10×8 格 · 20 脚', note: '上下各 10 脚的点阵'
+});
+
+const LIB_BY_ID = Object.fromEntries(LIB.map((d) => [d.id, d]));
+
+/* ------------------------------ 状态 ------------------------------ */
+
+function freshState(cols = 30, rows = 20) {
+  return {
+    v: APP_VERSION,
+    cols: clamp(cols, MIN_COLS, MAX_COLS),
+    rows: clamp(rows, MIN_ROWS, MAX_ROWS),
+    components: [],
+    traces: [],
+    pads: {},
+    customDefs: [],
+    bg: { data: '', opacity: 0.35 }
+  };
+}
+
+let state = freshState();
+
+/* 交互状态（渲染与操作共享） */
+let tool = 'select';
+let selection = null;      // { type:'component'|'trace', uid }
+let draft = null;          // 正在绘制的走线
+let placing = null;        // 正在放置的元件定义
+let hoverGhost = null;     // 放置/拖拽预览
+let drag = null;           // 拖拽会话
+let highlightNet = null;   // 高亮的网络名
+let zoom = 1;
+let padMode = 'add';
+let padNet = '';
+let coachDismissed = false;
+let conflictList = [];
+
+const history = { undo: [], redo: [] };
+
+function snapshot() { return JSON.stringify(state); }
+
+function pushUndo(snap) {
+  history.undo.push(snap == null ? snapshot() : snap);
+  if (history.undo.length > HISTORY_LIMIT) history.undo.shift();
+  history.redo.length = 0;
+  syncHistoryUI();
+}
+
+function undo() {
+  if (!history.undo.length) return;
+  const cur = snapshot();
+  const prev = history.undo.pop();
+  history.redo.push(cur);
+  applyState(JSON.parse(prev), { silent: true });
+  syncHistoryUI();
+  scheduleSave();
+  toast('已撤销上一步');
+}
+
+function redo() {
+  if (!history.redo.length) return;
+  const cur = snapshot();
+  const next = history.redo.pop();
+  history.undo.push(cur);
+  applyState(JSON.parse(next), { silent: true });
+  syncHistoryUI();
+  scheduleSave();
+  toast('已重做');
+}
+
+/* ------------------------------ 规范化 ------------------------------ */
+
+function normNet(v) {
+  return String(v == null ? '' : v).trim().slice(0, 24);
+}
+
+function normalizeState(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cols = clamp(parseInt(raw.cols, 10) || 30, MIN_COLS, MAX_COLS);
+  const rows = clamp(parseInt(raw.rows, 10) || 20, MIN_ROWS, MAX_ROWS);
+  const out = freshState(cols, rows);
+
+  if (Array.isArray(raw.customDefs)) {
+    out.customDefs = raw.customDefs.map((d) => {
+      if (!d || typeof d !== 'object') return null;
+      const w = clamp(parseInt(d.w, 10) || 1, 1, 20);
+      const h = clamp(parseInt(d.h, 10) || 1, 1, 20);
+      const pins = Array.isArray(d.pins) ? d.pins.filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy) && p.dx >= 0 && p.dx < w && p.dy >= 0 && p.dy < h).map((p) => ({ dx: p.dx | 0, dy: p.dy | 0 })) : [];
+      return {
+        id: String(d.id || uid('def')),
+        name: String(d.name || '自定义元件').slice(0, 24),
+        w, h, pins
+      };
+    }).filter(Boolean);
+  }
+
+  if (Array.isArray(raw.components)) {
+    out.components = raw.components.map((c) => {
+      if (!c || typeof c !== 'object') return null;
+      const baseW = parseInt(c.baseW, 10);
+      const baseH = parseInt(c.baseH, 10);
+      if (!Number.isFinite(baseW) || !Number.isFinite(baseH) || baseW < 1 || baseH < 1) return null;
+      if (!Array.isArray(c.basePins)) return null;
+      const basePins = c.basePins
+        .filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy))
+        .map((p) => ({ dx: p.dx | 0, dy: p.dy | 0, num: p.num | 0 || undefined, label: p.label }));
+      const comp = {
+        uid: String(c.uid || uid('c')),
+        name: String(c.name || '元件').slice(0, 24),
+        ref: String(c.ref || '').slice(0, 8),
+        kind: String(c.kind || 'custom'),
+        libId: String(c.libId || ''),
+        baseW, baseH, basePins,
+        x: parseInt(c.x, 10) || 0,
+        y: parseInt(c.y, 10) || 0,
+        rot: ((parseInt(c.rot, 10) || 0) % 360 + 360) % 360,
+        occupy: !!c.occupy
+      };
+      const g = compGeomFor(comp);
+      if (!g || comp.x < 0 || comp.y < 0 || comp.x + g.w > cols || comp.y + g.h > rows) return null;
+      return comp;
+    }).filter(Boolean);
+  }
+
+  if (raw.pads && typeof raw.pads === 'object') {
+    Object.entries(raw.pads).forEach(([k, p]) => {
+      if (!p || typeof p !== 'object') return;
+      const { x, y } = parseKey(k);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= cols || y >= rows) return;
+      out.pads[k] = {
+        net: normNet(p.net),
+        source: p.source === 'pin' ? 'pin' : 'manual',
+        owner: p.owner ? String(p.owner) : '',
+        pin: p.pin == null ? undefined : (p.pin | 0)
+      };
+    });
+  }
+
+  if (Array.isArray(raw.traces)) {
+    out.traces = raw.traces.map((t) => {
+      if (!t || !Array.isArray(t.pts)) return null;
+      const pts = t.pts
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+        .map((p) => ({ x: clamp(p.x | 0, 0, cols - 1), y: clamp(p.y | 0, 0, rows - 1) }));
+      if (pts.length < 2) return null;
+      return {
+        uid: String(t.uid || uid('t')),
+        kind: t.kind === 'jumper' ? 'jumper' : 'solder',
+        pts,
+        net: normNet(t.net),
+        auto: !!t.auto
+      };
+    }).filter(Boolean);
+  }
+
+  if (raw.bg && typeof raw.bg === 'object') {
+    out.bg = {
+      data: typeof raw.bg.data === 'string' && raw.bg.data.slice(0, 11).startsWith('data:image/') ? raw.bg.data : '',
+      opacity: clamp(Number(raw.bg.opacity), 0, 1) || 0
+    };
+    if (!out.bg.data) out.bg.opacity = 0.35;
+  }
+
+  return out;
+}
+
+/* ------------------------------ 持久化 ------------------------------ */
+
+let saveTimer = null;
+let saveStateLabel = 'saved';
+
+function scheduleSave() {
+  saveStateLabel = 'saving';
+  setSaveUI('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 260);
+}
+
+function saveNow() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    saveStateLabel = 'saved';
+    setSaveUI('saved');
+  } catch (err) {
+    try {
+      const copy = JSON.parse(JSON.stringify(state));
+      copy.bg.data = '';
+      localStorage.setItem(STORE_KEY, JSON.stringify(copy));
+      saveStateLabel = 'error';
+      setSaveUI('error', '底图过大，未保存底图');
+    } catch (err2) {
+      saveStateLabel = 'error';
+      setSaveUI('error', '自动保存失败');
+    }
+  }
+}
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    return normalizeState(JSON.parse(raw));
+  } catch (err) {
+    return null;
+  }
+}
+
+function applyState(next, opts = {}) {
+  state = next;
+  selection = null;
+  draft = null;
+  placing = null;
+  hoverGhost = null;
+  drag = null;
+  highlightNet = null;
+  if (!opts.keepBg) { /* 保留传入 bg */ }
+  if (!opts.silent) scheduleSave();
+  renderAll();
+  renderInspector();
+  renderNetList();
+  renderBgPanel();
+  syncBoardInputs();
+  if (typeof updateToolUI === 'function') updateToolUI();
+  if (typeof renderLibrary === 'function') renderLibrary();
+  if (typeof renderContextBar === 'function') renderContextBar(true);
+  if (typeof updateCoach === 'function') updateCoach();
+  syncHistoryUI();
+}
+
+/* ------------------------------ 几何 ------------------------------ */
+
+function compGeomFor(c) {
+  const rot = ((c.rot || 0) % 360 + 360) % 360;
+  if (!c.basePins || !Array.isArray(c.basePins)) return { w: c.baseW, h: c.baseH, pins: [], rot };
+  const swap = rot === 90 || rot === 270;
+  const w = swap ? c.baseH : c.baseW;
+  const h = swap ? c.baseW : c.baseH;
+  const pins = c.basePins.map((p) => {
+    let dx = p.dx, dy = p.dy;
+    if (rot === 90) { dx = c.baseH - 1 - p.dy; dy = p.dx; }
+    else if (rot === 180) { dx = c.baseW - 1 - p.dx; dy = c.baseH - 1 - p.dy; }
+    else if (rot === 270) { dx = p.dy; dy = c.baseW - 1 - p.dx; }
+    return { dx, dy, num: p.num, label: p.label != null ? p.label : String(p.num == null ? '' : p.num) };
+  });
+  return { w, h, pins, rot };
+}
+
+function compGeom(c) { return compGeomFor(c); }
+
+function compAbsPins(c) {
+  const g = compGeom(c);
+  return g.pins.map((p) => ({ x: c.x + p.dx, y: c.y + p.dy, num: p.num, label: p.label, dx: p.dx, dy: p.dy }));
+}
+
+function compRect(c) {
+  const g = compGeom(c);
+  return { x: c.x, y: c.y, w: g.w, h: g.h };
+}
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function placementValid(c, ignoreUid) {
+  const g = compGeom(c);
+  if (c.x < 0 || c.y < 0 || c.x + g.w > state.cols || c.y + g.h > state.rows) return false;
+  const r = { x: c.x, y: c.y, w: g.w, h: g.h };
+  return !state.components.some((o) => o.uid !== ignoreUid && rectsOverlap(r, { ...compRect(o) }));
+}
+
+function nextRef(prefix) {
+  if (!prefix) return '';
+  const re = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)$');
+  let max = 0;
+  state.components.forEach((c) => {
+    const m = re.exec(c.ref || '');
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return prefix + (max + 1);
+}
+
+function makeComp(def, x, y, rot = 0, opts = {}) {
+  const prefix = opts.occupy ? '' : (def.prefix || 'U');
+  const c = {
+    uid: uid('c'),
+    name: opts.name || def.name || '元件',
+    ref: prefix ? nextRef(prefix) : '',
+    kind: def.kind || 'custom',
+    libId: def.id || '',
+    baseW: def.w,
+    baseH: def.h,
+    basePins: (def.pins || []).map((p) => ({ dx: p.dx, dy: p.dy, num: p.num, label: p.label })),
+    x, y, rot,
+    occupy: !!opts.occupy
+  };
+  if (opts.libId) c.libId = opts.libId;
+  return c;
+}
+
+/* ------------------------------ 焊盘 / 网络 ------------------------------ */
+
+function padAt(x, y) { return state.pads[padKey(x, y)]; }
+
+function pinNetsMap(c) {
+  const map = {};
+  Object.values(state.pads).forEach((p) => {
+    if (p.owner === c.uid) map[p.pin] = p.net;
+  });
+  return map;
+}
+
+function syncCompPads(c, prevNets) {
+  Object.keys(state.pads).forEach((k) => {
+    if (state.pads[k].owner === c.uid) delete state.pads[k];
+  });
+  compAbsPins(c).forEach((p) => {
+    if (p.x < 0 || p.y < 0 || p.x >= state.cols || p.y >= state.rows) return;
+    const k = padKey(p.x, p.y);
+    const existing = state.pads[k];
+    let net = '';
+    if (prevNets && Object.prototype.hasOwnProperty.call(prevNets, p.num)) net = prevNets[p.num];
+    else if (existing && existing.net) net = existing.net;
+    state.pads[k] = { net, source: 'pin', owner: c.uid, pin: p.num };
+  });
+}
+
+function removeCompPads(c) {
+  Object.keys(state.pads).forEach((k) => {
+    if (state.pads[k].owner === c.uid) delete state.pads[k];
+  });
+}
+
+function collectNets() {
+  const map = new Map();
+  Object.entries(state.pads).forEach(([k, p]) => {
+    if (!p.net) return;
+    if (!map.has(p.net)) map.set(p.net, []);
+    const { x, y } = parseKey(k);
+    map.get(p.net).push({ key: k, x, y, ...p });
+  });
+  return Array.from(map.entries())
+    .map(([name, pads]) => ({ name, pads }))
+    .sort((a, b) => b.pads.length - a.pads.length || a.name.localeCompare(b.name, 'zh'));
+}
+
+/* ------------------------------ 走线几何 ------------------------------ */
+
+function orthogonalize(points) {
+  if (!points.length) return [];
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    const last = out[out.length - 1];
+    if (last.x === p.x || last.y === p.y) {
+      if (last.x !== p.x || last.y !== p.y) out.push(p);
+      continue;
+    }
+    let horizontalFirst = true;
+    if (out.length >= 2) {
+      const prev = out[out.length - 2];
+      if (prev.y === last.y) horizontalFirst = true;
+      else if (prev.x === last.x) horizontalFirst = false;
+    }
+    const elbow = horizontalFirst ? { x: p.x, y: last.y } : { x: last.x, y: p.y };
+    out.push(elbow, p);
+  }
+  return out;
+}
+
+function traceHoles(t, fn) {
+  const pts = t.pts;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (a.x === b.x) {
+      const s = Math.min(a.y, b.y), e = Math.max(a.y, b.y);
+      for (let y = s; y <= e; y++) fn(a.x, y, i, i === 0 && y === s);
+    } else if (a.y === b.y) {
+      const s = Math.min(a.x, b.x), e = Math.max(a.x, b.x);
+      for (let x = s; x <= e; x++) fn(x, a.y, i, i === 0 && x === s);
+    } else {
+      const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      for (let k = 0; k <= n; k++) {
+        fn(Math.round(a.x + (b.x - a.x) * k / n), Math.round(a.y + (b.y - a.y) * k / n), i, k === 0);
+      }
+    }
+  }
+}
+
+function distToSegment(p, a, b) {
+  const ax = px(a.x), ay = py(a.y), bx = px(b.x), by = py(b.y);
+  const vx = bx - ax, vy = by - ay;
+  const wx = p.x - ax, wy = p.y - ay;
+  const len2 = vx * vx + vy * vy;
+  let t = len2 ? (wx * vx + wy * vy) / len2 : 0;
+  t = clamp(t, 0, 1);
+  const dx = p.x - (ax + vx * t), dy = p.y - (ay + vy * t);
+  return Math.hypot(dx, dy);
+}
+
+function traceLength(t) {
+  let n = 0;
+  for (let i = 0; i < t.pts.length - 1; i++) {
+    n += Math.abs(t.pts[i + 1].x - t.pts[i].x) + Math.abs(t.pts[i + 1].y - t.pts[i].y);
+  }
+  return n;
+}
