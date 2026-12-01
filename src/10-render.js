@@ -52,10 +52,9 @@ const SVG_CSS = `
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
+#boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg[data-tool="select"] .comp { cursor: move; }
 #boardSvg[data-tool="select"] .trace { cursor: move; }
-#boardSvg.solder-view #layerComp { opacity: 0.14; }
-#boardSvg.solder-view .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg .vertex { cursor: grab; }
 #boardSvg .vertex:active { cursor: grabbing; }
 #boardSvg text { user-select: none; }
@@ -177,8 +176,21 @@ function renderScene() {
   padLayer.innerHTML = padsSVG();
   solderLayer.innerHTML = state.traces.filter((t) => t.kind === 'solder').map(traceSVG).join('');
   jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
+  applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
+  renderMini();
+}
+
+/* 元件整体不透明度：0 = 完全透明（只看得到焊盘与走线） */
+function applyCompOpacity() {
+  const layer = document.getElementById('layerComp');
+  if (!layer) return;
+  const v = clamp(state.compOpacity == null ? 100 : state.compOpacity, 0, 100);
+  layer.setAttribute('opacity', String(v / 100));
+  layer.style.pointerEvents = v < 6 ? 'none' : '';
+  const svg = document.getElementById('boardSvg');
+  if (svg) svg.classList.toggle('ghost-mode', v < 60);
 }
 
 function applyZoomSize() {
@@ -502,6 +514,100 @@ function traceSVG(t) {
   });
   s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
   return s;
+}
+
+/* ------------------------------ 侧板缩略图 ------------------------------ */
+
+const miniView = { scale: 1, tx: 0, ty: 0 };
+
+function miniTf(W, H) {
+  const s = miniView.scale;
+  const cx = W / 2 + miniView.tx;
+  const cy = H / 2 + miniView.ty;
+  return `translate(${f(cx)} ${f(cy)}) scale(${s.toFixed(4)}) translate(${f(-W / 2)} ${f(-H / 2)})`;
+}
+
+function applyMiniTransform() {
+  const g = document.getElementById('miniRoot');
+  if (!g) return;
+  g.setAttribute('transform', miniTf(gridW(), gridH()));
+}
+
+function miniTraceSVG(t) {
+  if (!t.pts || t.pts.length < 2) return '';
+  const d = pathD(t.pts, 0);
+  if (t.kind === 'solder') {
+    return `<path d="${d}" fill="none" stroke="#a9641f" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+  }
+  return `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>`;
+}
+
+function miniCompSVG(c) {
+  const g = compGeom(c);
+  const x = MX + c.x * PITCH + 2;
+  const y = MY + c.y * PITCH + 2;
+  const w = g.w * PITCH - 4;
+  const h = g.h * PITCH - 4;
+  if (c.occupy) {
+    return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+  }
+  let s = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#39424f" stroke="#1b222b" stroke-width="1.2"/>`;
+  if (c.ref) {
+    s += `<text x="${f(x + w / 2)}" y="${f(y + h / 2 + 3.4)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e9eef7">${esc(c.ref)}</text>`;
+  }
+  return s;
+}
+
+function miniPadsSVG() {
+  const keys = Object.keys(state.pads);
+  if (!keys.length) return '';
+  return keys.map((k) => {
+    const parts = k.split(',');
+    const pad = state.pads[k];
+    const fill = pad && pad.net ? netColor(pad.net) : '#b87333';
+    return `<circle cx="${f(px(Number(parts[0])))}" cy="${f(py(Number(parts[1])))}" r="3.2" fill="${fill}" opacity="0.9"/>`;
+  }).join('');
+}
+
+function renderMini() {
+  const svg = document.getElementById('miniSvg');
+  if (!svg) return;
+  const W = gridW();
+  const H = gridH();
+  const bx = MX;
+  const by = MY;
+  const bw = state.cols * PITCH;
+  const bh = state.rows * PITCH;
+
+  const p = [];
+  p.push(`<defs>
+    <pattern id="miniHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${bx}" y="${by}">
+      <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${f(HOLE_R * 0.92)}" fill="#cdbc9c"/>
+    </pattern>
+    <clipPath id="miniClip"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/></clipPath>
+  </defs>`);
+  p.push(`<g id="miniRoot" transform="${miniTf(W, H)}">`);
+  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="#f6f0e2" stroke="#d9c9a9" stroke-width="1.4"/>`);
+  if (state.sideBg && state.bg.data) {
+    p.push(`<g clip-path="url(#miniClip)" opacity="${f(state.bg.opacity)}"><image href="${state.bg.data}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet"/></g>`);
+  }
+  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="url(#miniHoles)" opacity="0.85"/>`);
+  p.push(miniPadsSVG());
+  p.push(state.traces.map(miniTraceSVG).join(''));
+  p.push(state.components.map(miniCompSVG).join(''));
+  p.push('</g>');
+
+  const pad = 6;
+  svg.setAttribute('viewBox', `${bx - pad} ${by - pad} ${bw + pad * 2} ${bh + pad * 2}`);
+  svg.setAttribute('aria-label', `洞洞板 ${state.cols} 列 × ${state.rows} 行 · ${state.components.length} 个元件 · ${state.traces.length} 条走线`);
+  svg.innerHTML = p.join('');
+}
+
+function resetMiniView() {
+  miniView.scale = 1;
+  miniView.tx = 0;
+  miniView.ty = 0;
+  applyMiniTransform();
 }
 
 /* ------------------------------ 覆盖层 ------------------------------ */

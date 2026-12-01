@@ -5,6 +5,7 @@
 const APP_VERSION = 1;
 const STORE_KEY = 'perfboard.studio.v1';
 const HINT_KEY = 'perfboard.studio.hint';
+const RAIL_KEY = 'perfboard.studio.sideRail';
 const PITCH = 26;
 const MX = 34;          // 画布左右留白（含行号）
 const MY = 30;          // 画布上下留白（含列号）
@@ -145,7 +146,9 @@ function freshState(cols = 30, rows = 20) {
     traces: [],
     pads: {},
     customDefs: [],
-    bg: { data: '', opacity: 0.35 }
+    bg: { data: '', opacity: 0.35 },
+    compOpacity: 100,   // 元件不透明度 0-100
+    sideBg: true        // 侧板是否叠加底板图
   };
 }
 
@@ -209,6 +212,11 @@ function normalizeState(raw) {
   const cols = clamp(parseInt(raw.cols, 10) || 30, MIN_COLS, MAX_COLS);
   const rows = clamp(parseInt(raw.rows, 10) || 20, MIN_ROWS, MAX_ROWS);
   const out = freshState(cols, rows);
+
+  if (Number.isFinite(Number(raw.compOpacity))) {
+    out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
+  }
+  if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
 
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
@@ -354,6 +362,7 @@ function applyState(next, opts = {}) {
   if (typeof renderLibrary === 'function') renderLibrary();
   if (typeof renderContextBar === 'function') renderContextBar(true);
   if (typeof updateCoach === 'function') updateCoach();
+  if (typeof syncRailUI === 'function') syncRailUI();
   syncHistoryUI();
 }
 
@@ -485,14 +494,43 @@ function orthogonalize(points) {
       if (last.x !== p.x || last.y !== p.y) out.push(p);
       continue;
     }
+    // 拐角方向：在 last 处先转 90°，避免路径沿原方向继续后又折返
     let horizontalFirst = true;
     if (out.length >= 2) {
       const prev = out[out.length - 2];
-      if (prev.y === last.y) horizontalFirst = true;
-      else if (prev.x === last.x) horizontalFirst = false;
+      if (prev.y === last.y) horizontalFirst = false;      // 上一段是水平的 → 本段先垂直
+      else if (prev.x === last.x) horizontalFirst = true;  // 上一段是垂直的 → 本段先水平
     }
     const elbow = horizontalFirst ? { x: p.x, y: last.y } : { x: last.x, y: p.y };
     out.push(elbow, p);
+  }
+  return out;
+}
+
+/** 去掉相邻重复点与 A-B-A 折返（保留共线折点，方便用户手动插点） */
+function dedupePts(pts) {
+  const out = (pts || [])
+    .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+    .map((p) => ({ x: p.x, y: p.y }));
+  let changed = true;
+  while (changed && out.length > 1) {
+    changed = false;
+    for (let i = 1; i < out.length; i++) {
+      if (out[i].x === out[i - 1].x && out[i].y === out[i - 1].y) {
+        out.splice(i, 1);
+        changed = true;
+        break;
+      }
+    }
+    if (changed) continue;
+    for (let i = 1; i < out.length - 1; i++) {
+      const a = out[i - 1], c = out[i + 1];
+      if (a.x === c.x && a.y === c.y) {
+        out.splice(i, 1);
+        changed = true;
+        break;
+      }
+    }
   }
   return out;
 }

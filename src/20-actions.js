@@ -888,3 +888,78 @@ function showDesignCheck() {
   const dlg = document.getElementById('checkDlg');
   if (!dlg.open) dlg.showModal();
 }
+
+/* ------------------------------ 元件透明度 / 侧板 ------------------------------ */
+
+function setCompOpacity(v) {
+  const nv = clamp(Math.round(Number(v) || 0), 0, 100);
+  if (nv === state.compOpacity) return;
+  state.compOpacity = nv;
+  applyCompOpacity();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+}
+
+function cycleCompOpacity() {
+  const cur = state.compOpacity == null ? 100 : state.compOpacity;
+  const next = cur > 70 ? 55 : cur > 35 ? 25 : 100;
+  setCompOpacity(next);
+  if (next === 100) toast('元件已恢复不透明');
+  else toast(`元件不透明度 ${next}%，可透过元件检查焊盘与走线`);
+}
+
+function setSideBg(on) {
+  const next = !!on;
+  if (next === state.sideBg) return;
+  state.sideBg = next;
+  renderMini();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+  toast(next ? '侧板已叠加底板图' : '侧板已隐藏底板图');
+}
+
+/* ------------------------------ 折线增删折点 ------------------------------ */
+
+function distToSeg(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (!len2) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  t = clamp(t, 0, 1);
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** 在最近的一段走线上插入一个折点（吸附到孔位），返回插入的序号，失败返回 -1 */
+function insertTraceVertex(t, cell) {
+  const pts = t.pts;
+  if (!pts || pts.length < 2) return -1;
+  if (pts.some((p) => p.x === cell.x && p.y === cell.y)) return -1;
+  let best = { d: Infinity, i: 0 };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = distToSeg(cell, pts[i], pts[i + 1]);
+    if (d < best.d) best = { d, i };
+  }
+  if (!Number.isFinite(best.d)) return -1;
+  const idx = best.i + 1;
+  pts.splice(idx, 0, { x: cell.x, y: cell.y });
+  t.pts = dedupePts(pts);
+  if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+  t.pts = dedupePts(t.pts);
+  t.auto = false;
+  const found = t.pts.findIndex((p) => p.x === cell.x && p.y === cell.y);
+  return found < 0 ? -1 : found;
+}
+
+/** 删除第 i 个折点（端点不可删） */
+function removeTraceVertex(t, i) {
+  if (!t.pts || t.pts.length <= 2) return false;
+  if (i <= 0 || i >= t.pts.length - 1) return false;
+  t.pts.splice(i, 1);
+  t.pts = dedupePts(t.pts);
+  if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+  t.pts = dedupePts(t.pts);
+  if (t.pts.length < 2) return false;
+  t.auto = false;
+  return true;
+}

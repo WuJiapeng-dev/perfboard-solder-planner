@@ -886,6 +886,159 @@ svg {
   gap: 4px;
 }
 
+/* ============================== 画布 + 侧板 ============================== */
+
+.stage-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+.side-rail {
+  flex: 0 0 238px;
+  width: 238px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  overflow: hidden;
+  border-left: 1px solid var(--c-line);
+  background: var(--c-surface);
+}
+.side-rail[hidden] {
+  display: none;
+}
+
+.rail-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px 9px 13px;
+  border-bottom: 1px solid var(--c-line);
+}
+.rail-head h2 {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--c-ink-1);
+  letter-spacing: 0.2px;
+}
+.rail-sub {
+  font-size: 11px;
+  color: var(--c-ink-4);
+}
+.rail-head .btn {
+  margin-left: auto;
+}
+
+.rail-view {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 420px;
+  margin: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 11px;
+  background-color: #eef2f8;
+  background-image: radial-gradient(circle at 1px 1px, #d7dfec 1px, transparent 0);
+  background-size: 14px 14px;
+  overflow: hidden;
+}
+#miniSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#miniSvg.is-panning {
+  cursor: grabbing;
+}
+.rail-hint {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.86);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--c-ink-4);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.rail-tools {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 10px;
+  margin-top: auto;
+  overflow-y: auto;
+}
+
+.rail-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rail-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--c-ink-3);
+}
+.rail-pct {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--c-ink-4);
+}
+
+.rail-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 11.5px;
+  color: var(--c-ink-3);
+}
+.rail-range > span {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.rail-range input[type="range"] {
+  width: 100%;
+  accent-color: var(--c-primary);
+}
+.rail-range output {
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--c-ink-4);
+}
+
+.rail-actions {
+  display: flex;
+  gap: 6px;
+}
+.rail-actions .btn {
+  flex: 1;
+}
+
+.rail-foot {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--c-ink-4);
+}
+
+.rail-open-btn {
+  display: none;
+}
+
 /* ============================== 画布 ============================== */
 
 .canvas-scroll {
@@ -941,6 +1094,24 @@ svg {
 }
 .statusbar > span {
   flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .statusbar .stat-info {
+    display: none;
+  }
+  .statusbar {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 720px) {
+  .statusbar .stat-info {
+    display: none;
+  }
+  .statusbar {
+    gap: 8px;
+  }
 }
 
 .stat-conflict {
@@ -1770,6 +1941,23 @@ svg {
 }
 
 @media (max-width: 1140px) {
+  .side-rail {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: 232px;
+    flex: 0 0 auto;
+    z-index: 6;
+    border: 1px solid var(--c-line);
+    border-radius: 13px;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+  }
+  .side-rail[hidden] {
+    display: none;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1868,9 +2056,6 @@ svg {
     gap: 9px;
     font-size: 10.5px;
   }
-  .statusbar .stat-optional {
-    display: none;
-  }
   .coach {
     font-size: 11.5px;
   }
@@ -1920,13 +2105,6 @@ svg {
   }
   .btn-copper {
     padding: 0 9px;
-  }
-  .zoom-group .btn-xs:last-child {
-    display: none;
-  }
-  .statusbar > span:nth-child(3),
-  .statusbar > span:nth-child(4) {
-    display: none;
   }
   .dlg {
     width: calc(100vw - 20px);
@@ -2092,20 +2270,66 @@ svg {
       </div>
     </div>
 
-    <div class="canvas-scroll" id="canvasScroll">
-      <div class="board-wrap" id="boardWrap">
-        <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+    <div class="stage-body" id="stageBody">
+      <div class="canvas-scroll" id="canvasScroll">
+        <div class="board-wrap" id="boardWrap">
+          <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+        </div>
       </div>
+
+      <aside class="side-rail" id="sideRail" aria-label="侧板：整板预览与底板图">
+        <div class="rail-head">
+          <h2>侧板</h2>
+          <span class="rail-sub">整板预览</span>
+          <button class="btn btn-ghost btn-icon btn-sm" id="btnRailClose" type="button" aria-label="收起侧板" title="收起侧板">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <div class="rail-view" id="railView">
+          <svg id="miniSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="整块洞洞板的缩略预览"></svg>
+          <span class="rail-hint" id="railHint">滚轮缩放 · 拖动平移 · 双击复位</span>
+        </div>
+
+        <div class="rail-tools">
+          <div class="rail-row">
+            <span class="rail-label">底板图</span>
+            <button class="chip" id="btnRailBg" type="button" aria-pressed="true">
+              <span class="chip-dot" style="background:#b06a2b"></span><span id="railBgText">显示</span>
+            </button>
+            <span class="rail-pct" id="railZoomText">100%</span>
+          </div>
+
+          <label class="rail-range" for="railBgOpacity">
+            <span>底图透明度</span>
+            <input type="range" id="railBgOpacity" min="0" max="100" value="35">
+            <output id="railBgOpacityVal" for="railBgOpacity">35%</output>
+          </label>
+
+          <label class="rail-range" for="railCompOpacity">
+            <span>元件不透明</span>
+            <input type="range" id="railCompOpacity" min="0" max="100" value="100">
+            <output id="railCompOpacityVal" for="railCompOpacity">100%</output>
+          </label>
+
+          <div class="rail-actions">
+            <button class="btn btn-outline btn-sm" id="btnRailFit" type="button">适应</button>
+            <button class="btn btn-outline btn-sm" id="btnRailUpload" type="button">上传底板图</button>
+          </div>
+          <p class="rail-foot">底板图取自右侧「参考底图」，只作参考。</p>
+        </div>
+      </aside>
     </div>
 
     <div class="statusbar">
-      <span id="statBoard">30 × 20</span>
-      <span id="statParts">0 个元件</span>
-      <span id="statTraces">0 条走线</span>
-      <span id="statPads">0 个焊盘</span>
+      <span class="stat-info" id="statBoard">30 × 20</span>
+      <span class="stat-info" id="statParts">0 个元件</span>
+      <span class="stat-info" id="statTraces">0 条走线</span>
+      <span class="stat-info" id="statPads">0 个焊盘</span>
       <span class="stat-conflict" id="statConflict" hidden></span>
       <span class="tb-spacer"></span>
-      <button class="btn btn-ghost btn-xs stat-optional" id="btnSolderView" type="button" aria-pressed="false" title="隐藏元件本体，查看背面焊锡走线">焊锡面</button>
+      <button class="btn btn-ghost btn-xs stat-optional" id="btnGhost" type="button" aria-pressed="false" title="点击切换元件不透明度，透过元件看清焊盘与走线">元件 100%</button>
+      <button class="btn btn-ghost btn-xs stat-optional" id="btnSideRail" type="button" aria-pressed="true" title="显示 / 隐藏侧板（整板预览与底板图）">侧板</button>
       <div class="zoom-group" role="group" aria-label="缩放">
         <button class="btn btn-ghost btn-icon btn-xs" id="btnZoomOut" type="button" aria-label="缩小">−</button>
         <button class="zoom-value" id="zoomValue" type="button" title="还原为 100%">100%</button>
@@ -2260,6 +2484,7 @@ svg {
 const APP_VERSION = 1;
 const STORE_KEY = 'perfboard.studio.v1';
 const HINT_KEY = 'perfboard.studio.hint';
+const RAIL_KEY = 'perfboard.studio.sideRail';
 const PITCH = 26;
 const MX = 34;          // 画布左右留白（含行号）
 const MY = 30;          // 画布上下留白（含列号）
@@ -2400,7 +2625,9 @@ function freshState(cols = 30, rows = 20) {
     traces: [],
     pads: {},
     customDefs: [],
-    bg: { data: '', opacity: 0.35 }
+    bg: { data: '', opacity: 0.35 },
+    compOpacity: 100,   // 元件不透明度 0-100
+    sideBg: true        // 侧板是否叠加底板图
   };
 }
 
@@ -2464,6 +2691,11 @@ function normalizeState(raw) {
   const cols = clamp(parseInt(raw.cols, 10) || 30, MIN_COLS, MAX_COLS);
   const rows = clamp(parseInt(raw.rows, 10) || 20, MIN_ROWS, MAX_ROWS);
   const out = freshState(cols, rows);
+
+  if (Number.isFinite(Number(raw.compOpacity))) {
+    out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
+  }
+  if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
 
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
@@ -2609,6 +2841,7 @@ function applyState(next, opts = {}) {
   if (typeof renderLibrary === 'function') renderLibrary();
   if (typeof renderContextBar === 'function') renderContextBar(true);
   if (typeof updateCoach === 'function') updateCoach();
+  if (typeof syncRailUI === 'function') syncRailUI();
   syncHistoryUI();
 }
 
@@ -2740,14 +2973,43 @@ function orthogonalize(points) {
       if (last.x !== p.x || last.y !== p.y) out.push(p);
       continue;
     }
+    // 拐角方向：在 last 处先转 90°，避免路径沿原方向继续后又折返
     let horizontalFirst = true;
     if (out.length >= 2) {
       const prev = out[out.length - 2];
-      if (prev.y === last.y) horizontalFirst = true;
-      else if (prev.x === last.x) horizontalFirst = false;
+      if (prev.y === last.y) horizontalFirst = false;      // 上一段是水平的 → 本段先垂直
+      else if (prev.x === last.x) horizontalFirst = true;  // 上一段是垂直的 → 本段先水平
     }
     const elbow = horizontalFirst ? { x: p.x, y: last.y } : { x: last.x, y: p.y };
     out.push(elbow, p);
+  }
+  return out;
+}
+
+/** 去掉相邻重复点与 A-B-A 折返（保留共线折点，方便用户手动插点） */
+function dedupePts(pts) {
+  const out = (pts || [])
+    .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+    .map((p) => ({ x: p.x, y: p.y }));
+  let changed = true;
+  while (changed && out.length > 1) {
+    changed = false;
+    for (let i = 1; i < out.length; i++) {
+      if (out[i].x === out[i - 1].x && out[i].y === out[i - 1].y) {
+        out.splice(i, 1);
+        changed = true;
+        break;
+      }
+    }
+    if (changed) continue;
+    for (let i = 1; i < out.length - 1; i++) {
+      const a = out[i - 1], c = out[i + 1];
+      if (a.x === c.x && a.y === c.y) {
+        out.splice(i, 1);
+        changed = true;
+        break;
+      }
+    }
   }
   return out;
 }
@@ -2846,10 +3108,9 @@ const SVG_CSS = `
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
+#boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg[data-tool="select"] .comp { cursor: move; }
 #boardSvg[data-tool="select"] .trace { cursor: move; }
-#boardSvg.solder-view #layerComp { opacity: 0.14; }
-#boardSvg.solder-view .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg .vertex { cursor: grab; }
 #boardSvg .vertex:active { cursor: grabbing; }
 #boardSvg text { user-select: none; }
@@ -2971,8 +3232,21 @@ function renderScene() {
   padLayer.innerHTML = padsSVG();
   solderLayer.innerHTML = state.traces.filter((t) => t.kind === 'solder').map(traceSVG).join('');
   jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
+  applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
+  renderMini();
+}
+
+/* 元件整体不透明度：0 = 完全透明（只看得到焊盘与走线） */
+function applyCompOpacity() {
+  const layer = document.getElementById('layerComp');
+  if (!layer) return;
+  const v = clamp(state.compOpacity == null ? 100 : state.compOpacity, 0, 100);
+  layer.setAttribute('opacity', String(v / 100));
+  layer.style.pointerEvents = v < 6 ? 'none' : '';
+  const svg = document.getElementById('boardSvg');
+  if (svg) svg.classList.toggle('ghost-mode', v < 60);
 }
 
 function applyZoomSize() {
@@ -3296,6 +3570,100 @@ function traceSVG(t) {
   });
   s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
   return s;
+}
+
+/* ------------------------------ 侧板缩略图 ------------------------------ */
+
+const miniView = { scale: 1, tx: 0, ty: 0 };
+
+function miniTf(W, H) {
+  const s = miniView.scale;
+  const cx = W / 2 + miniView.tx;
+  const cy = H / 2 + miniView.ty;
+  return `translate(${f(cx)} ${f(cy)}) scale(${s.toFixed(4)}) translate(${f(-W / 2)} ${f(-H / 2)})`;
+}
+
+function applyMiniTransform() {
+  const g = document.getElementById('miniRoot');
+  if (!g) return;
+  g.setAttribute('transform', miniTf(gridW(), gridH()));
+}
+
+function miniTraceSVG(t) {
+  if (!t.pts || t.pts.length < 2) return '';
+  const d = pathD(t.pts, 0);
+  if (t.kind === 'solder') {
+    return `<path d="${d}" fill="none" stroke="#a9641f" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+  }
+  return `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>`;
+}
+
+function miniCompSVG(c) {
+  const g = compGeom(c);
+  const x = MX + c.x * PITCH + 2;
+  const y = MY + c.y * PITCH + 2;
+  const w = g.w * PITCH - 4;
+  const h = g.h * PITCH - 4;
+  if (c.occupy) {
+    return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+  }
+  let s = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#39424f" stroke="#1b222b" stroke-width="1.2"/>`;
+  if (c.ref) {
+    s += `<text x="${f(x + w / 2)}" y="${f(y + h / 2 + 3.4)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e9eef7">${esc(c.ref)}</text>`;
+  }
+  return s;
+}
+
+function miniPadsSVG() {
+  const keys = Object.keys(state.pads);
+  if (!keys.length) return '';
+  return keys.map((k) => {
+    const parts = k.split(',');
+    const pad = state.pads[k];
+    const fill = pad && pad.net ? netColor(pad.net) : '#b87333';
+    return `<circle cx="${f(px(Number(parts[0])))}" cy="${f(py(Number(parts[1])))}" r="3.2" fill="${fill}" opacity="0.9"/>`;
+  }).join('');
+}
+
+function renderMini() {
+  const svg = document.getElementById('miniSvg');
+  if (!svg) return;
+  const W = gridW();
+  const H = gridH();
+  const bx = MX;
+  const by = MY;
+  const bw = state.cols * PITCH;
+  const bh = state.rows * PITCH;
+
+  const p = [];
+  p.push(`<defs>
+    <pattern id="miniHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${bx}" y="${by}">
+      <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${f(HOLE_R * 0.92)}" fill="#cdbc9c"/>
+    </pattern>
+    <clipPath id="miniClip"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/></clipPath>
+  </defs>`);
+  p.push(`<g id="miniRoot" transform="${miniTf(W, H)}">`);
+  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="#f6f0e2" stroke="#d9c9a9" stroke-width="1.4"/>`);
+  if (state.sideBg && state.bg.data) {
+    p.push(`<g clip-path="url(#miniClip)" opacity="${f(state.bg.opacity)}"><image href="${state.bg.data}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet"/></g>`);
+  }
+  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="url(#miniHoles)" opacity="0.85"/>`);
+  p.push(miniPadsSVG());
+  p.push(state.traces.map(miniTraceSVG).join(''));
+  p.push(state.components.map(miniCompSVG).join(''));
+  p.push('</g>');
+
+  const pad = 6;
+  svg.setAttribute('viewBox', `${bx - pad} ${by - pad} ${bw + pad * 2} ${bh + pad * 2}`);
+  svg.setAttribute('aria-label', `洞洞板 ${state.cols} 列 × ${state.rows} 行 · ${state.components.length} 个元件 · ${state.traces.length} 条走线`);
+  svg.innerHTML = p.join('');
+}
+
+function resetMiniView() {
+  miniView.scale = 1;
+  miniView.tx = 0;
+  miniView.ty = 0;
+  applyMiniTransform();
 }
 
 /* ------------------------------ 覆盖层 ------------------------------ */
@@ -4422,6 +4790,81 @@ function showDesignCheck() {
   if (!dlg.open) dlg.showModal();
 }
 
+/* ------------------------------ 元件透明度 / 侧板 ------------------------------ */
+
+function setCompOpacity(v) {
+  const nv = clamp(Math.round(Number(v) || 0), 0, 100);
+  if (nv === state.compOpacity) return;
+  state.compOpacity = nv;
+  applyCompOpacity();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+}
+
+function cycleCompOpacity() {
+  const cur = state.compOpacity == null ? 100 : state.compOpacity;
+  const next = cur > 70 ? 55 : cur > 35 ? 25 : 100;
+  setCompOpacity(next);
+  if (next === 100) toast('元件已恢复不透明');
+  else toast(`元件不透明度 ${next}%，可透过元件检查焊盘与走线`);
+}
+
+function setSideBg(on) {
+  const next = !!on;
+  if (next === state.sideBg) return;
+  state.sideBg = next;
+  renderMini();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+  toast(next ? '侧板已叠加底板图' : '侧板已隐藏底板图');
+}
+
+/* ------------------------------ 折线增删折点 ------------------------------ */
+
+function distToSeg(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (!len2) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  t = clamp(t, 0, 1);
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** 在最近的一段走线上插入一个折点（吸附到孔位），返回插入的序号，失败返回 -1 */
+function insertTraceVertex(t, cell) {
+  const pts = t.pts;
+  if (!pts || pts.length < 2) return -1;
+  if (pts.some((p) => p.x === cell.x && p.y === cell.y)) return -1;
+  let best = { d: Infinity, i: 0 };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = distToSeg(cell, pts[i], pts[i + 1]);
+    if (d < best.d) best = { d, i };
+  }
+  if (!Number.isFinite(best.d)) return -1;
+  const idx = best.i + 1;
+  pts.splice(idx, 0, { x: cell.x, y: cell.y });
+  t.pts = dedupePts(pts);
+  if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+  t.pts = dedupePts(t.pts);
+  t.auto = false;
+  const found = t.pts.findIndex((p) => p.x === cell.x && p.y === cell.y);
+  return found < 0 ? -1 : found;
+}
+
+/** 删除第 i 个折点（端点不可删） */
+function removeTraceVertex(t, i) {
+  if (!t.pts || t.pts.length <= 2) return false;
+  if (i <= 0 || i >= t.pts.length - 1) return false;
+  t.pts.splice(i, 1);
+  t.pts = dedupePts(t.pts);
+  if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+  t.pts = dedupePts(t.pts);
+  if (t.pts.length < 2) return false;
+  t.auto = false;
+  return true;
+}
+
 
 /* ---------- 30-ui.js ---------- */
 /* ==========================================================================
@@ -4775,7 +5218,7 @@ function renderInspector() {
       <label for="traceNet">网络名（用于冲突检查）</label>
       <input id="traceNet" data-field="traceNet" type="text" maxlength="24" value="${esc(t.net)}" placeholder="未命名">
     </div>
-    <p class="pane-hint">拖动走线本体可整体平移；拖动白色圆点可移拐点；双击拐点删除该点。</p>`;
+    <p class="pane-hint">拖动线体整体平移；拖白色圆点移拐点；双击线体加折点；双击圆点删折点。</p>`;
   } else if (selection.type === 'pad') {
     const p = state.pads[selection.key];
     if (!p) { selection = null; return renderInspector(); }
@@ -4833,6 +5276,7 @@ function renderBgPanel() {
     if (span) span.innerHTML = '<b>上传截图</b> 或拖到这里';
   }
   els.dropzone.classList.toggle('has-image', has);
+  if (typeof syncRailUI === 'function') syncRailUI();
 }
 
 function syncBoardInputs() {
@@ -5288,8 +5732,9 @@ function onPointerUp(e) {
     const snap = drag.snap;
     drag = null;
     if (t && moved) {
-      t.pts = t.pts.filter((p, i) => i === 0 || p.x !== t.pts[i - 1].x || p.y !== t.pts[i - 1].y);
+      t.pts = dedupePts(t.pts);
       if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
+      t.pts = dedupePts(t.pts);
       if (t.pts.length < 2) {
         applyState(JSON.parse(snap), { silent: true });
         toast('走线至少保留两个点', 'error');
@@ -5303,6 +5748,196 @@ function onPointerUp(e) {
     return;
   }
   drag = null;
+}
+
+/* ------------------------------ 侧板 ------------------------------ */
+
+function toggleSideRail(force) {
+  const rail = document.getElementById('sideRail');
+  const btn = document.getElementById('btnSideRail');
+  if (!rail) return;
+  const open = force === undefined ? rail.hidden : !!force;
+  rail.hidden = !open;
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(open));
+    btn.classList.toggle('is-on', open);
+  }
+  try { localStorage.setItem(RAIL_KEY, open ? '1' : '0'); } catch (err) { /* ignore */ }
+  if (open) {
+    renderMini();
+    syncRailUI();
+  }
+  // 侧板开/关都会改变画布可用宽度，重新适应一次避免整板被裁
+  if (typeof fitZoom === 'function') setTimeout(fitZoom, 60);
+}
+
+function syncRailUI() {
+  const v = clamp(state.compOpacity == null ? 100 : state.compOpacity, 0, 100);
+  const ghost = document.getElementById('btnGhost');
+  if (ghost) {
+    ghost.textContent = v === 100 ? '元件 100%' : `元件 ${v}%`;
+    ghost.setAttribute('aria-pressed', String(v < 100));
+    ghost.classList.toggle('is-on', v < 100);
+  }
+  const range = document.getElementById('railCompOpacity');
+  const out = document.getElementById('railCompOpacityVal');
+  if (range && Number(range.value) !== v) range.value = String(v);
+  if (out) out.textContent = v + '%';
+
+  const bgv = Math.round((state.bg ? state.bg.opacity : 0.35) * 100);
+  const bgRange = document.getElementById('railBgOpacity');
+  const bgOut = document.getElementById('railBgOpacityVal');
+  if (bgRange) bgRange.value = String(bgv);
+  if (bgOut) bgOut.textContent = bgv + '%';
+
+  const hasBg = !!(state.bg && state.bg.data);
+  const bgBtn = document.getElementById('btnRailBg');
+  const bgText = document.getElementById('railBgText');
+  if (bgBtn) {
+    bgBtn.setAttribute('aria-pressed', String(!!state.sideBg));
+    bgBtn.classList.toggle('is-on', !!state.sideBg);
+    bgBtn.disabled = !hasBg;
+    bgBtn.title = hasBg ? '显示 / 隐藏侧板里的底板图' : '还没有底板图，先上传 Proteus 截图';
+  }
+  if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
+
+  const zt = document.getElementById('railZoomText');
+  if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
+
+  const foot = document.getElementById('railFoot');
+  if (foot) {
+    foot.textContent = hasBg
+      ? '底板图来自「参考底图」，可缩放拖动查看。'
+      : '还没有底板图，可上传 Proteus 截图作为参考。';
+  }
+}
+
+function bindSideRailPeek() {
+  const svg = document.getElementById('miniSvg');
+  if (!svg) return;
+
+  const toLocal = (e) => {
+    try {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const m = svg.getScreenCTM();
+      if (!m) return null;
+      const q = pt.matrixTransform(m.inverse());
+      return { x: q.x, y: q.y };
+    } catch (err) {
+      return null;
+    }
+  };
+
+  const zoomAt = (v, factor) => {
+    const W = gridW(), H = gridH();
+    const s0 = miniView.scale;
+    const s1 = clamp(s0 * factor, 0.5, 10);
+    if (s1 === s0) return;
+    // 保持指针位置不动
+    const cx0 = W / 2 + miniView.tx;
+    const cy0 = H / 2 + miniView.ty;
+    const lx = W / 2 + (v.x - cx0) / s0;
+    const ly = H / 2 + (v.y - cy0) / s0;
+    miniView.tx = v.x - s1 * (lx - W / 2) - W / 2;
+    miniView.ty = v.y - s1 * (ly - H / 2) - H / 2;
+    miniView.scale = s1;
+    applyMiniTransform();
+    syncRailUI();
+  };
+
+  let panning = false;
+  let last = null;
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
+    const p = toLocal(e);
+    if (!p) return;
+    panning = true;
+    last = p;
+    svg.classList.add('is-panning');
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    if (!panning || !last) return;
+    const p = toLocal(e);
+    if (!p) return;
+    miniView.tx += p.x - last.x;
+    miniView.ty += p.y - last.y;
+    last = p;
+    applyMiniTransform();
+  });
+
+  const endPan = () => {
+    panning = false;
+    last = null;
+    svg.classList.remove('is-panning');
+  };
+  svg.addEventListener('pointerup', endPan);
+  svg.addEventListener('pointercancel', endPan);
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = toLocal(e);
+    if (!p) return;
+    zoomAt(p, e.deltaY < 0 ? 1.12 : 0.9);
+  }, { passive: false });
+
+  svg.addEventListener('dblclick', () => {
+    resetMiniView();
+    syncRailUI();
+  });
+}
+
+/* ------------------------------ 取消当前操作（右键） ------------------------------ */
+
+function cancelCurrentGesture() {
+  // 放置元件
+  if (placing) {
+    placing = null;
+    hoverGhost = null;
+    updateToolUI();
+    renderLibrary();
+    renderContextBar(true);
+    renderOverlay();
+    toast('已取消放置');
+    return 'placing';
+  }
+  // 正在绘制走线
+  if (draft) {
+    finishDraftTrace();
+    return 'draft';
+  }
+  // 拖拽 / 涂抹会话
+  if (pointer.down || drag) {
+    const d = drag;
+    pointer.down = false;
+    pointer.mode = null;
+    pointer.last = null;
+    drag = null;
+    if (d && d.snap) {
+      try {
+        applyState(JSON.parse(d.snap), { silent: true });
+      } catch (err) {
+        renderOverlay();
+      }
+    } else {
+      afterChange();
+    }
+    toast('已取消当前操作');
+    return 'drag';
+  }
+  // 选中状态
+  if (selection) {
+    selection = null;
+    renderOverlay();
+    renderInspector();
+    syncHistoryUI();
+    return 'selection';
+  }
+  return '';
 }
 
 /* ------------------------------ 事件绑定 ------------------------------ */
@@ -5578,15 +6213,41 @@ function bindEvents() {
     e.target.value = '';
   });
 
-  // 焊锡面视图
-  const solderBtn = document.getElementById('btnSolderView');
-  solderBtn.addEventListener('click', () => {
-    const on = !boardSvg.classList.contains('solder-view');
-    boardSvg.classList.toggle('solder-view', on);
-    solderBtn.setAttribute('aria-pressed', String(on));
-    solderBtn.classList.toggle('is-on', on);
-    toast(on ? '焊锡面视图：元件变透明，方便检查背面走线' : '已回到元件面视图');
+  // 元件透明度（切换 100 / 55 / 25 / 100）
+  document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
+  // 侧板开关
+  document.getElementById('btnSideRail').addEventListener('click', () => toggleSideRail());
+  document.getElementById('btnRailClose').addEventListener('click', () => toggleSideRail(false));
+  document.getElementById('btnRailFit').addEventListener('click', () => {
+    resetMiniView();
+    syncRailUI();
+    toast('侧板已复位');
   });
+  document.getElementById('btnRailBg').addEventListener('click', () => setSideBg(!state.sideBg));
+  document.getElementById('btnRailUpload').addEventListener('click', () => els.bgFile.click());
+
+  document.getElementById('railBgOpacity').addEventListener('input', (e) => {
+    const v = clamp(parseInt(e.target.value, 10) || 0, 0, 100);
+    state.bg.opacity = v / 100;
+    const out = document.getElementById('railBgOpacityVal');
+    if (out) out.textContent = v + '%';
+    if (els.bgOpacity) els.bgOpacity.value = String(v);
+    if (els.bgOpacityVal) els.bgOpacityVal.textContent = v + '%';
+    const g = document.getElementById('pcbBgImage');
+    if (g) g.setAttribute('opacity', String(state.bg.opacity));
+    renderMini();
+    scheduleSave();
+  });
+
+  document.getElementById('railCompOpacity').addEventListener('input', (e) => {
+    const v = clamp(parseInt(e.target.value, 10) || 0, 0, 100);
+    state.compOpacity = v;
+    applyCompOpacity();
+    syncRailUI();
+    scheduleSave();
+  });
+
+  bindSideRailPeek();
 
   // 缩放
   document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(zoom * 1.15));
@@ -5621,37 +6282,18 @@ function bindEvents() {
       }
     }
   });
-  boardSvg.addEventListener('contextmenu', (e) => {
-    // 放置元件时右键 = Esc，直接取消
-    if (placing) {
-      e.preventDefault();
-      placing = null;
-      hoverGhost = null;
-      updateToolUI();
-      renderContextBar(true);
-      renderLibrary();
-      renderOverlay();
-      toast('已取消放置');
-      return;
-    }
-    if (draft) {
-      e.preventDefault();
-      finishDraftTrace();
-      return;
-    }
-    if (selection) {
-      e.preventDefault();
-      selection = null;
-      renderOverlay();
-      renderInspector();
-      syncHistoryUI();
-    }
+  // 右键 = 取消当前操作：整个画布区域（含洞洞板四周的空白）都生效
+  canvasScroll.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    cancelCurrentGesture();
   });
+
   boardSvg.addEventListener('dblclick', (e) => {
     if (tool === 'solder' || tool === 'jumper') {
       if (draft) finishDraftTrace();
       return;
     }
+    // 双击折点 → 删除该折点
     const v = e.target.closest ? e.target.closest('.vertex') : null;
     if (v && selection && selection.type === 'trace') {
       const t = state.traces.find((x) => x.uid === selection.uid);
@@ -5661,12 +6303,48 @@ function bindEvents() {
         return;
       }
       const idx = parseInt(v.dataset.vertex, 10);
-      pushUndo();
-      t.pts.splice(idx, 1);
-      if (t.kind === 'solder') t.pts = orthogonalize(t.pts);
-      t.auto = false;
+      if (idx <= 0 || idx >= t.pts.length - 1) {
+        toast('端点不能删除，可整条删除或移动', 'error');
+        return;
+      }
+      const keyOf = (tr) => tr.pts.map((p) => p.x + ',' + p.y).join('|');
+      const beforeKey = keyOf(t);
+      const snap = snapshot();
+      if (!removeTraceVertex(t, idx)) {
+        toast('至少保留两个点，可直接删除整条走线', 'error');
+        return;
+      }
+      if (keyOf(t) === beforeKey) {
+        // 删掉后必须补一个拐角，路径没变化，不记撤销
+        renderOverlay();
+        toast('这个折点删掉后必须补回一个拐角，可以改拖相邻折点');
+        return;
+      }
+      pushUndo(snap);
       afterChange();
-      toast('已删除拐点');
+      toast('已删除折点');
+      return;
+    }
+    // 双击走线 → 在最近的一段上插入折点
+    const trEl = e.target.closest ? e.target.closest('.trace') : null;
+    if (trEl) {
+      const t = state.traces.find((x) => x.uid === trEl.dataset.uid);
+      if (!t) return;
+      const p = svgPointFromEvent(e);
+      if (!p) return;
+      const cell = cellFromPoint(p);
+      if (!inBoard(cell)) return;
+      selection = { type: 'trace', uid: t.uid };
+      const snap = snapshot();
+      const idx = insertTraceVertex(t, cell);
+      if (idx < 0) {
+        toast('这个位置已经有折点了', 'error');
+        renderOverlay();
+        return;
+      }
+      pushUndo(snap);
+      afterChange();
+      toast('已插入折点，拖动它可以改变走向；双击折点可删除');
     }
   });
 
@@ -5892,6 +6570,20 @@ function initApp() {
   updateToolUI();
   syncHistoryUI();
   bindEvents();
+
+  // 侧板：窄屏默认收起，桌面按上次选择恢复
+  let railOpen = true;
+  if (window.innerWidth < 1140) {
+    railOpen = false;
+  } else {
+    try {
+      const savedRail = localStorage.getItem(RAIL_KEY);
+      if (savedRail === '0') railOpen = false;
+    } catch (err) { /* ignore */ }
+  }
+  toggleSideRail(railOpen);
+  syncRailUI();
+
   setSaveUI(saveStateLabel === 'error' ? 'error' : 'saved');
 
   // 让画板在首屏完整可见
@@ -5950,8 +6642,25 @@ function initApp() {
       syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
       renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
       renderContextBar(true); syncHistoryUI();
+      resetMiniView(); syncRailUI();
       fitZoom();
     },
+    setSelection(sel) {
+      selection = sel || null;
+      renderOverlay();
+      renderInspector();
+      syncHistoryUI();
+    },
+    setCompOpacity,
+    cycleCompOpacity,
+    setSideBg,
+    toggleSideRail,
+    syncRailUI,
+    resetMiniView,
+    get miniView() { return miniView; },
+    cancelCurrentGesture,
+    insertTraceVertex,
+    removeTraceVertex,
     exportJSON,
     exportPNG,
     compressImageFile,

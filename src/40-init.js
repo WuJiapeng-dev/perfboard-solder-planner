@@ -26,6 +26,20 @@ function initApp() {
   updateToolUI();
   syncHistoryUI();
   bindEvents();
+
+  // 侧板：窄屏默认收起，桌面按上次选择恢复
+  let railOpen = true;
+  if (window.innerWidth < 1140) {
+    railOpen = false;
+  } else {
+    try {
+      const savedRail = localStorage.getItem(RAIL_KEY);
+      if (savedRail === '0') railOpen = false;
+    } catch (err) { /* ignore */ }
+  }
+  toggleSideRail(railOpen);
+  syncRailUI();
+
   setSaveUI(saveStateLabel === 'error' ? 'error' : 'saved');
 
   // 让画板在首屏完整可见
@@ -84,8 +98,25 @@ function initApp() {
       syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
       renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
       renderContextBar(true); syncHistoryUI();
+      resetMiniView(); syncRailUI();
       fitZoom();
     },
+    setSelection(sel) {
+      selection = sel || null;
+      renderOverlay();
+      renderInspector();
+      syncHistoryUI();
+    },
+    setCompOpacity,
+    cycleCompOpacity,
+    setSideBg,
+    toggleSideRail,
+    syncRailUI,
+    resetMiniView,
+    get miniView() { return miniView; },
+    cancelCurrentGesture,
+    insertTraceVertex,
+    removeTraceVertex,
     exportJSON,
     exportPNG,
     compressImageFile,

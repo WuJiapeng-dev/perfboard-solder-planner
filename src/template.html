@@ -137,20 +137,66 @@
       </div>
     </div>
 
-    <div class="canvas-scroll" id="canvasScroll">
-      <div class="board-wrap" id="boardWrap">
-        <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+    <div class="stage-body" id="stageBody">
+      <div class="canvas-scroll" id="canvasScroll">
+        <div class="board-wrap" id="boardWrap">
+          <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+        </div>
       </div>
+
+      <aside class="side-rail" id="sideRail" aria-label="侧板：整板预览与底板图">
+        <div class="rail-head">
+          <h2>侧板</h2>
+          <span class="rail-sub">整板预览</span>
+          <button class="btn btn-ghost btn-icon btn-sm" id="btnRailClose" type="button" aria-label="收起侧板" title="收起侧板">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <div class="rail-view" id="railView">
+          <svg id="miniSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="整块洞洞板的缩略预览"></svg>
+          <span class="rail-hint" id="railHint">滚轮缩放 · 拖动平移 · 双击复位</span>
+        </div>
+
+        <div class="rail-tools">
+          <div class="rail-row">
+            <span class="rail-label">底板图</span>
+            <button class="chip" id="btnRailBg" type="button" aria-pressed="true">
+              <span class="chip-dot" style="background:#b06a2b"></span><span id="railBgText">显示</span>
+            </button>
+            <span class="rail-pct" id="railZoomText">100%</span>
+          </div>
+
+          <label class="rail-range" for="railBgOpacity">
+            <span>底图透明度</span>
+            <input type="range" id="railBgOpacity" min="0" max="100" value="35">
+            <output id="railBgOpacityVal" for="railBgOpacity">35%</output>
+          </label>
+
+          <label class="rail-range" for="railCompOpacity">
+            <span>元件不透明</span>
+            <input type="range" id="railCompOpacity" min="0" max="100" value="100">
+            <output id="railCompOpacityVal" for="railCompOpacity">100%</output>
+          </label>
+
+          <div class="rail-actions">
+            <button class="btn btn-outline btn-sm" id="btnRailFit" type="button">适应</button>
+            <button class="btn btn-outline btn-sm" id="btnRailUpload" type="button">上传底板图</button>
+          </div>
+          <p class="rail-foot">底板图取自右侧「参考底图」，只作参考。</p>
+        </div>
+      </aside>
     </div>
 
     <div class="statusbar">
-      <span id="statBoard">30 × 20</span>
-      <span id="statParts">0 个元件</span>
-      <span id="statTraces">0 条走线</span>
-      <span id="statPads">0 个焊盘</span>
+      <span class="stat-info" id="statBoard">30 × 20</span>
+      <span class="stat-info" id="statParts">0 个元件</span>
+      <span class="stat-info" id="statTraces">0 条走线</span>
+      <span class="stat-info" id="statPads">0 个焊盘</span>
       <span class="stat-conflict" id="statConflict" hidden></span>
       <span class="tb-spacer"></span>
-      <button class="btn btn-ghost btn-xs stat-optional" id="btnSolderView" type="button" aria-pressed="false" title="隐藏元件本体，查看背面焊锡走线">焊锡面</button>
+      <button class="btn btn-ghost btn-xs stat-optional" id="btnGhost" type="button" aria-pressed="false" title="点击切换元件不透明度，透过元件看清焊盘与走线">元件 100%</button>
+      <button class="btn btn-ghost btn-xs stat-optional" id="btnSideRail" type="button" aria-pressed="true" title="显示 / 隐藏侧板（整板预览与底板图）">侧板</button>
       <div class="zoom-group" role="group" aria-label="缩放">
         <button class="btn btn-ghost btn-icon btn-xs" id="btnZoomOut" type="button" aria-label="缩小">−</button>
         <button class="zoom-value" id="zoomValue" type="button" title="还原为 100%">100%</button>
