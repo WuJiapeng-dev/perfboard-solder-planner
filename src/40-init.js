@@ -1,0 +1,96 @@
+/* ==========================================================================
+   40 · 启动
+   ========================================================================== */
+
+function initApp() {
+  const saved = loadSaved();
+  if (saved) {
+    state = saved;
+  } else {
+    state = freshState(30, 20);
+  }
+  try {
+    coachDismissed = localStorage.getItem(HINT_KEY) === '1';
+  } catch (err) {
+    coachDismissed = false;
+  }
+
+  syncBoardInputs();
+  renderLibrary();
+  renderAll();
+  renderInspector();
+  renderNetList();
+  renderBgPanel();
+  renderContextBar(true);
+  updateCoach();
+  updateToolUI();
+  syncHistoryUI();
+  bindEvents();
+  setSaveUI(saveStateLabel === 'error' ? 'error' : 'saved');
+
+  // 让画板在首屏完整可见
+  requestAnimationFrame(() => fitZoom());
+  setTimeout(fitZoom, 160);
+  window.addEventListener('load', () => fitZoom());
+
+  // 调试 / 自动化钩子：方便本地验证功能，不参与界面逻辑
+  window.__perfboard = {
+    get state() { return state; },
+    get selection() { return selection; },
+    get conflicts() { return conflictList; },
+    placeComponent,
+    makeLib: (id) => LIB_BY_ID[id],
+    autoRoute,
+    routeAll,
+    get lastRoute() { return routeAll.lastStats || null; },
+    findPath,
+    traceOccupancy,
+    occupiedCellsSet,
+    loadDemo,
+    regenerateBoard,
+    addManualTrace,
+    finishDraftTrace,
+    setTool,
+    setPadTool(net, mode) {
+      tool = 'pad';
+      padNet = net || '';
+      padMode = mode || 'add';
+      placing = null; draft = null; hoverGhost = null; drag = null;
+      selection = null;
+      updateToolUI();
+      renderLibrary();
+      renderContextBar(true);
+      renderOverlay();
+      renderInspector();
+    },
+    applyPadAt,
+    setPadNet,
+    deleteSelection,
+    rotateSelected,
+    undo,
+    redo,
+    saveNow,
+    fitZoom,
+    setZoom,
+    renderAll,
+    clearBoard,
+    resetAll,
+    testReset(cols = 30, rows = 20) {
+      state = freshState(cols, rows);
+      selection = null; draft = null; placing = null; highlightNet = null;
+      hoverGhost = null; drag = null; tool = 'select'; zoom = 1;
+      history.undo.length = 0; history.redo.length = 0;
+      try { localStorage.removeItem(STORE_KEY); } catch (err) { /* ignore */ }
+      syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
+      renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
+      renderContextBar(true); syncHistoryUI();
+      fitZoom();
+    },
+    exportJSON,
+    exportPNG,
+    compressImageFile,
+    useImageFile
+  };
+}
+
+initApp();
