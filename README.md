@@ -1,5 +1,8 @@
 # 洞洞板焊接排版 · Perfboard Layout Studio
 
+> **文档更新（2026-12-17）**：功能三态表、目录映射与验收记录见 [docs/STATUS.md](docs/STATUS.md)，密钥/隐私与本地数据说明见 [docs/SECURITY_AND_PRIVACY.md](docs/SECURITY_AND_PRIVACY.md)。本次只补充文档，未移动任何文件，未改动源码与交付产物。
+
+
 在洞洞板（万能板 / 万用板）上先把元件摆好、把焊盘网络定好、把焊锡走线和飞线规划好，再动手焊。
 
 **纯静态 · 单文件 · 零依赖 · 离线可用 · 电脑/手机都能开。**
