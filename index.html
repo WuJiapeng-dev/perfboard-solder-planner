@@ -1082,7 +1082,8 @@ svg {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap; /* 放不下时换行，不再无声裁掉（例如出现冲突提示时） */
+  gap: 4px 14px;
   min-height: 34px;
   padding: 4px 12px;
   background: var(--c-surface);
@@ -1106,26 +1107,7 @@ svg {
     display: none;
   }
   .statusbar {
-    gap: 5px;
-    padding: 4px 8px;
-  }
-  .statusbar .btn-xs {
-    padding: 0 6px;
-  }
-  .statusbar .vs-btn {
-    padding: 0 6px;
-  }
-  .statusbar .zoom-value {
-    min-width: 38px;
-  }
-}
-
-@media (max-width: 720px) {
-  .statusbar .stat-info {
-    display: none;
-  }
-  .statusbar {
-    gap: 5px;
+    gap: 4px 5px;
     padding: 4px 8px;
   }
   .statusbar .btn-xs {
@@ -1987,6 +1969,42 @@ svg {
   display: none;
 }
 
+/* 三栏布局下的窄桌面：收紧工具条与状态栏，保证所有按钮直接可见 */
+@media (min-width: 1141px) and (max-width: 1400px) {
+  .toolbar {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .tool {
+    padding: 0 7px;
+  }
+  .tool kbd {
+    display: none;
+  }
+  .statusbar {
+    gap: 4px 8px;
+    padding: 4px 10px;
+  }
+}
+@media (min-width: 1141px) and (max-width: 1240px) {
+  .toolbar {
+    gap: 3px;
+    padding: 8px 4px;
+  }
+  .tool {
+    padding: 0 5px;
+  }
+  .toolbar .tb-sep {
+    margin: 0;
+  }
+  .toolbar .btn-copper {
+    padding: 0 8px;
+  }
+  .toolbar .btn-icon {
+    width: 32px;
+  }
+}
+
 @media (max-width: 1320px) {
   .layout {
     grid-template-columns: 268px minmax(0, 1fr) 322px;
@@ -2112,7 +2130,7 @@ svg {
     padding: 18px;
   }
   .statusbar {
-    gap: 9px;
+    gap: 4px 9px;
     font-size: 10.5px;
   }
   .coach {

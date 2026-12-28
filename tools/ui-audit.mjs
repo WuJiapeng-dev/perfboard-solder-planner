@@ -640,7 +640,9 @@ try {
     check(g, '撤销上限 40 步', un === 40, un);
 
     await p.ev(`__perfboard.testReset(30, 20); __perfboard.loadDemo(); __perfboard.setSolderColor('copper'); __perfboard.setCompOpacity(42); __perfboard.state.bg.data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='; __perfboard.renderAll()`);
-    const j0 = await p.ev(`JSON.stringify(__perfboard.state)`);
+    // fallback 是自动布线的临时标记，导入时本来就不保留
+    const stateText = `JSON.stringify(__perfboard.state, (k, v) => (k === 'fallback' ? undefined : v))`;
+    const j0 = await p.ev(stateText);
     await p.ev(`document.getElementById('btnExportJson').scrollIntoView({ block: 'center' })`);
     await p.click('#btnExportJson');
     await p.click('#btnExportPng');
@@ -649,7 +651,7 @@ try {
     const jf = files.find((f) => f.endsWith('.json')), pf = files.find((f) => f.endsWith('.png'));
     const jt = fs.readFileSync(path.join(downloads, jf), 'utf8');
     await p.ev(`(async () => { __perfboard.clearBoard(); await __perfboard.importJSONFile(new File([${JSON.stringify(jt)}], 'a.json')); })()`);
-    check(g, 'JSON 导出 → 清空 → 导入完全还原', await p.ev(`JSON.stringify(__perfboard.state)`) === j0);
+    check(g, 'JSON 导出 → 清空 → 导入完全还原', await p.ev(stateText) === j0);
     const png = fs.readFileSync(path.join(downloads, pf));
     check(g, 'PNG 导出 2×', png.readUInt32BE(16) === (68 + 30 * 26) * 2 && png.readUInt32BE(20) === (60 + 16 * 26) * 2, `${png.readUInt32BE(16)}×${png.readUInt32BE(20)}，${(png.length / 1024).toFixed(0)} KB`);
 
