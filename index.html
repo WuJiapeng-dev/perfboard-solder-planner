@@ -2359,6 +2359,13 @@ svg {
             <span class="rail-pct" id="railZoomText">100%</span>
           </div>
 
+          <div class="rail-row">
+            <span class="rail-label">焊锡线</span>
+            <button class="chip is-on" id="btnSolderColor" type="button" aria-pressed="true" title="按网络分色 / 统一铜色">
+              <span class="chip-dot" id="solderColorDot" style="background:linear-gradient(135deg,#2563eb,#16a34a,#d97706)"></span><span id="solderColorText">按网络</span>
+            </button>
+          </div>
+
           <label class="rail-range" for="railBgOpacity">
             <span>底图透明度</span>
             <input type="range" id="railBgOpacity" min="0" max="100" value="35">
@@ -2691,7 +2698,8 @@ function freshState(cols = 30, rows = 20) {
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
     sideBg: true,       // 侧板是否叠加底板图
-    viewMode: 'front'   // front = 正面俯视接线图 / back = 背面焊锡走线
+    viewMode: 'front',  // front = 正面俯视接线图 / back = 背面焊锡走线
+    solderColor: 'net'  // net = 焊锡线按网络分色 / copper = 统一铜色
   };
 }
 
@@ -2760,6 +2768,7 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
+  out.solderColor = raw.solderColor === 'copper' ? 'copper' : 'net';
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
       if (!d || typeof d !== 'object') return null;
@@ -3642,17 +3651,32 @@ function pathD(pts, chamfer) {
   return d;
 }
 
+/** 焊锡线配色：默认按网络分色；state.solderColor = 'copper' 或没有网络时用铜色 */
+function solderPalette(t) {
+  if (state.solderColor === 'copper' || !t.net) {
+    return { dark: '#6f3c10', base: '#b87333', light: '#dcae74', node: '#c98a4b' };
+  }
+  const h = hueOf(t.net);
+  return {
+    dark: `hsl(${h} 55% 25%)`,
+    base: `hsl(${h} 62% 45%)`,
+    light: `hsl(${h} 78% 80%)`,
+    node: `hsl(${h} 62% 52%)`
+  };
+}
+
 function traceSVG(t) {
   if (!t.pts || t.pts.length < 2) return '';
   const netLabel = t.net ? ` · 网络 ${esc(t.net)}` : '';
   if (t.kind === 'solder') {
     const d = pathD(t.pts, 6);
+    const pal = solderPalette(t);
     let s = `<g class="trace trace-solder" data-uid="${t.uid}">
-      <path d="${d}" fill="none" stroke="#6f3c10" stroke-width="8.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-      <path d="${d}" fill="none" stroke="#b87333" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="#dcae74" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`;
+      <path d="${d}" fill="none" stroke="${pal.dark}" stroke-width="8.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+      <path d="${d}" fill="none" stroke="${pal.base}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="${pal.light}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`;
     t.pts.forEach((p) => {
-      s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="#c98a4b" stroke="#6f3c10" stroke-width="0.9"/>`;
+      s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="${pal.node}" stroke="${pal.dark}" stroke-width="0.9"/>`;
     });
     s += `<title>焊锡走线${netLabel} · ${traceLength(t)} 格</title></g>`;
     return s;
@@ -3732,7 +3756,8 @@ function miniTraceSVG(t) {
   if (!t.pts || t.pts.length < 2) return '';
   const d = pathD(t.pts, 0);
   if (t.kind === 'solder') {
-    return `<path d="${d}" fill="none" stroke="#a9641f" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+    const pal = solderPalette(t);
+    return `<path d="${d}" fill="none" stroke="${pal.base}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
   }
   return `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>`;
 }
@@ -4953,6 +4978,22 @@ function showDesignCheck() {
   if (!dlg.open) dlg.showModal();
 }
 
+/* ------------------------------ 焊锡线配色 ------------------------------ */
+
+function setSolderColor(mode) {
+  const next = mode === 'copper' ? 'copper' : 'net';
+  if (state.solderColor === next) return;
+  state.solderColor = next;
+  renderScene();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+}
+
+function toggleSolderColor() {
+  setSolderColor(state.solderColor === 'copper' ? 'net' : 'copper');
+  toast(state.solderColor === 'copper' ? '焊锡线：统一铜色' : '焊锡线：按网络分色（不同网络不同颜色）');
+}
+
 /* ------------------------------ 正面 / 背面 视图 ------------------------------ */
 
 function applyViewUI() {
@@ -6002,6 +6043,20 @@ function syncRailUI() {
   }
   if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
 
+  const scText = document.getElementById('solderColorText');
+  const scDot = document.getElementById('solderColorDot');
+  const scBtn = document.getElementById('btnSolderColor');
+  if (scText) scText.textContent = state.solderColor === 'copper' ? '铜色' : '按网络';
+  if (scDot) {
+    scDot.style.background = state.solderColor === 'copper'
+      ? '#b06a2b'
+      : 'linear-gradient(135deg,#2563eb,#16a34a,#d97706)';
+  }
+  if (scBtn) {
+    scBtn.setAttribute('aria-pressed', String(state.solderColor !== 'copper'));
+    scBtn.classList.toggle('is-on', state.solderColor !== 'copper');
+  }
+
   const zt = document.getElementById('railZoomText');
   if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
 
@@ -6423,6 +6478,8 @@ function bindEvents() {
     setViewMode('back');
     toast('背面视图：显示焊锡走线');
   });
+
+  document.getElementById('btnSolderColor').addEventListener('click', toggleSolderColor);
 
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
@@ -6867,6 +6924,8 @@ function initApp() {
     },
     setViewMode,
     applyViewUI,
+    setSolderColor,
+    toggleSolderColor,
     setCompOpacity,
     cycleCompOpacity,
     setSideBg,

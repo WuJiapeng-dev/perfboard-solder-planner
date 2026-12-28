@@ -149,7 +149,8 @@ function freshState(cols = 30, rows = 20) {
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
     sideBg: true,       // 侧板是否叠加底板图
-    viewMode: 'front'   // front = 正面俯视接线图 / back = 背面焊锡走线
+    viewMode: 'front',  // front = 正面俯视接线图 / back = 背面焊锡走线
+    solderColor: 'net'  // net = 焊锡线按网络分色 / copper = 统一铜色
   };
 }
 
@@ -218,6 +219,7 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
+  out.solderColor = raw.solderColor === 'copper' ? 'copper' : 'net';
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
       if (!d || typeof d !== 'object') return null;

@@ -110,6 +110,8 @@ function initApp() {
     },
     setViewMode,
     applyViewUI,
+    setSolderColor,
+    toggleSolderColor,
     setCompOpacity,
     cycleCompOpacity,
     setSideBg,

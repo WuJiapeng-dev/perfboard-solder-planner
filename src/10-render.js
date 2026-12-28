@@ -517,17 +517,32 @@ function pathD(pts, chamfer) {
   return d;
 }
 
+/** 焊锡线配色：默认按网络分色；state.solderColor = 'copper' 或没有网络时用铜色 */
+function solderPalette(t) {
+  if (state.solderColor === 'copper' || !t.net) {
+    return { dark: '#6f3c10', base: '#b87333', light: '#dcae74', node: '#c98a4b' };
+  }
+  const h = hueOf(t.net);
+  return {
+    dark: `hsl(${h} 55% 25%)`,
+    base: `hsl(${h} 62% 45%)`,
+    light: `hsl(${h} 78% 80%)`,
+    node: `hsl(${h} 62% 52%)`
+  };
+}
+
 function traceSVG(t) {
   if (!t.pts || t.pts.length < 2) return '';
   const netLabel = t.net ? ` · 网络 ${esc(t.net)}` : '';
   if (t.kind === 'solder') {
     const d = pathD(t.pts, 6);
+    const pal = solderPalette(t);
     let s = `<g class="trace trace-solder" data-uid="${t.uid}">
-      <path d="${d}" fill="none" stroke="#6f3c10" stroke-width="8.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-      <path d="${d}" fill="none" stroke="#b87333" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="#dcae74" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`;
+      <path d="${d}" fill="none" stroke="${pal.dark}" stroke-width="8.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+      <path d="${d}" fill="none" stroke="${pal.base}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="${pal.light}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`;
     t.pts.forEach((p) => {
-      s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="#c98a4b" stroke="#6f3c10" stroke-width="0.9"/>`;
+      s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="${pal.node}" stroke="${pal.dark}" stroke-width="0.9"/>`;
     });
     s += `<title>焊锡走线${netLabel} · ${traceLength(t)} 格</title></g>`;
     return s;
@@ -607,7 +622,8 @@ function miniTraceSVG(t) {
   if (!t.pts || t.pts.length < 2) return '';
   const d = pathD(t.pts, 0);
   if (t.kind === 'solder') {
-    return `<path d="${d}" fill="none" stroke="#a9641f" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+    const pal = solderPalette(t);
+    return `<path d="${d}" fill="none" stroke="${pal.base}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
   }
   return `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>`;
 }

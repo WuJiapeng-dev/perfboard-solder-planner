@@ -898,6 +898,22 @@ function showDesignCheck() {
   if (!dlg.open) dlg.showModal();
 }
 
+/* ------------------------------ 焊锡线配色 ------------------------------ */
+
+function setSolderColor(mode) {
+  const next = mode === 'copper' ? 'copper' : 'net';
+  if (state.solderColor === next) return;
+  state.solderColor = next;
+  renderScene();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  scheduleSave();
+}
+
+function toggleSolderColor() {
+  setSolderColor(state.solderColor === 'copper' ? 'net' : 'copper');
+  toast(state.solderColor === 'copper' ? '焊锡线：统一铜色' : '焊锡线：按网络分色（不同网络不同颜色）');
+}
+
 /* ------------------------------ 正面 / 背面 视图 ------------------------------ */
 
 function applyViewUI() {

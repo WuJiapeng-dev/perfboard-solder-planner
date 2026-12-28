@@ -934,6 +934,20 @@ function syncRailUI() {
   }
   if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
 
+  const scText = document.getElementById('solderColorText');
+  const scDot = document.getElementById('solderColorDot');
+  const scBtn = document.getElementById('btnSolderColor');
+  if (scText) scText.textContent = state.solderColor === 'copper' ? '铜色' : '按网络';
+  if (scDot) {
+    scDot.style.background = state.solderColor === 'copper'
+      ? '#b06a2b'
+      : 'linear-gradient(135deg,#2563eb,#16a34a,#d97706)';
+  }
+  if (scBtn) {
+    scBtn.setAttribute('aria-pressed', String(state.solderColor !== 'copper'));
+    scBtn.classList.toggle('is-on', state.solderColor !== 'copper');
+  }
+
   const zt = document.getElementById('railZoomText');
   if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
 
@@ -1355,6 +1369,8 @@ function bindEvents() {
     setViewMode('back');
     toast('背面视图：显示焊锡走线');
   });
+
+  document.getElementById('btnSolderColor').addEventListener('click', toggleSolderColor);
 
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
