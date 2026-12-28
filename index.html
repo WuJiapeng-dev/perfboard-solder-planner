@@ -2598,10 +2598,11 @@ function netColorSoft(net) {
 /* ------------------------------ 元件库定义 ------------------------------ */
 
 function dipPins(per, h) {
-  // 标准 DIP 俯视：引脚沿两条长边排列，1 脚在左上，逆时针编号
+  // 标准 DIP 俯视、缺口朝上（竖放）：左列自上而下 1..N，右列自下而上 N+1..2N。
+  // 横放时等价于「下排自左向右 1..N，上排自右向左 N+1..2N」，与数码管/点阵同一方向。
   const pins = [];
-  for (let i = 0; i < per; i++) pins.push({ dx: i, dy: 0, num: i + 1 });
-  for (let i = 0; i < per; i++) pins.push({ dx: per - 1 - i, dy: h - 1, num: per + i + 1 });
+  for (let i = 0; i < per; i++) pins.push({ dx: i, dy: h - 1, num: i + 1 });
+  for (let i = 0; i < per; i++) pins.push({ dx: per - 1 - i, dy: 0, num: per + i + 1 });
   return pins;
 }
 function rowPins(n, w, h, bottom) {
