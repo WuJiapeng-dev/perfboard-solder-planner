@@ -14,8 +14,8 @@
   --c-surface-3: #eef2f8;
   --c-ink: #101c2e;
   --c-ink-2: #334155;
-  --c-ink-3: #5c6b81;
-  --c-ink-4: #8c9aae;
+  --c-ink-3: #46546a;
+  --c-ink-4: #5f6f85;
   --c-line: #e5eaf2;
   --c-line-2: #cfd9e7;
 
@@ -27,6 +27,7 @@
 
   --c-copper: #b06a2b;
   --c-copper-2: #8a4a16;
+  --c-copper-3: #a35d1f; /* 白字铜底，对白 ≥ 4.5:1 */
   --c-copper-soft: #fdf4e7;
   --c-copper-line: #eacfae;
 
@@ -342,13 +343,13 @@ svg {
 }
 
 .btn-copper {
-  --btn-bg: linear-gradient(180deg, #c07a39, #a25f21);
+  --btn-bg: linear-gradient(180deg, var(--c-copper-3), #8f5019);
   --btn-fg: #fff;
   --btn-bd: rgba(122, 68, 20, 0.35);
   box-shadow: 0 1px 2px rgba(122, 68, 20, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 .btn-copper:hover {
-  --btn-bg: linear-gradient(180deg, #b06a2b, #8f5219);
+  --btn-bg: linear-gradient(180deg, #935219, #7d4412);
   --btn-fg: #fff;
 }
 
@@ -591,7 +592,7 @@ svg {
   font-style: normal;
   font-size: 11px;
   font-weight: 600;
-  color: var(--c-copper);
+  color: var(--c-copper-2);
   font-family: var(--font-mono);
   letter-spacing: 0.01em;
 }
@@ -861,7 +862,7 @@ svg {
   height: 17px;
   margin-right: 4px;
   border-radius: 50%;
-  background: var(--c-copper);
+  background: var(--c-copper-3);
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -1292,7 +1293,7 @@ svg {
   letter-spacing: 0.02em;
 }
 .ref-badge.is-copper {
-  background: var(--c-copper);
+  background: var(--c-copper-3);
 }
 .ref-badge.is-blue {
   background: var(--c-primary);
@@ -1449,7 +1450,7 @@ svg {
   transition: background var(--dur), border-color var(--dur);
 }
 .pin-row input::placeholder {
-  color: #b3bfd0;
+  color: var(--c-ink-4);
   font-weight: 400;
 }
 .pin-row input:hover {
