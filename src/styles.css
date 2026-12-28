@@ -250,13 +250,14 @@ svg {
 }
 
 .appbar-right {
-  margin-left: auto;
-  display: flex;
+  display: none; /* 只有抽屉按钮，≤1140 才显示 */
   align-items: center;
   gap: 8px;
 }
 
 .save-chip {
+  flex: 0 0 auto;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -282,7 +283,7 @@ svg {
 }
 .save-chip.is-error {
   background: var(--c-danger-soft);
-  color: var(--c-danger);
+  color: var(--c-danger-2);
 }
 
 /* ============================== 按钮 ============================== */
@@ -2073,8 +2074,8 @@ svg {
   .panel-right .panel-head {
     padding-right: 12px;
   }
-  .save-chip {
-    display: none;
+  .appbar-right {
+    display: flex;
   }
 }
 
@@ -2083,15 +2084,23 @@ svg {
     display: none;
   }
   .appbar {
-    gap: 10px;
+    gap: 8px 6px;
     padding: 8px 12px;
     flex-wrap: wrap;
   }
+  /* 第二行：板子规格 + 保存状态；状态宽度固定，文字变化时表单不跳动 */
   .board-form {
     order: 3;
-    width: 100%;
+    flex: 1 1 calc(100% - 100px);
+    min-width: 0;
     justify-content: center;
     padding: 3px 4px 3px 10px;
+  }
+  .save-chip {
+    order: 4;
+    min-width: 88px;
+    justify-content: center;
+    padding: 0 6px;
   }
   .board-form input {
     width: 50px;
@@ -2190,7 +2199,6 @@ svg {
     padding: 0 8px;
   }
   .appbar {
-    gap: 8px;
     padding: 7px 10px;
   }
   .board-form .bf-tag {

@@ -48,7 +48,7 @@ const isCoarse = () => !!(window.matchMedia && window.matchMedia('(pointer: coar
 
 /* ------------------------------ 提示条 ------------------------------ */
 
-function toast(msg, kind) {
+function toast(msg, kind, ms = 2600) {
   if (!els.toasts) return;
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ' is-' + kind : '');
@@ -58,7 +58,7 @@ function toast(msg, kind) {
   setTimeout(() => {
     el.classList.add('is-out');
     setTimeout(() => el.remove(), 220);
-  }, 2600);
+  }, ms);
 }
 
 /* ------------------------------ 确认框 ------------------------------ */
@@ -80,8 +80,9 @@ function closeConfirm() {
 
 /* ------------------------------ 保存 / 历史 UI ------------------------------ */
 
-function setSaveUI(kind, msg) {
+function setSaveUI(kind, msg, detail) {
   if (!els.saveChip) return;
+  els.saveChip.title = detail || '';
   els.saveChip.classList.toggle('is-saving', kind === 'saving');
   els.saveChip.classList.toggle('is-error', kind === 'error');
   if (els.saveText) {
@@ -1626,8 +1627,7 @@ function onKeyDown(e) {
   }
   if (mod && e.key.toLowerCase() === 's') {
     e.preventDefault();
-    saveNow();
-    toast('已保存到本机浏览器', 'ok');
+    if (saveNow(true)) toast('已保存到本机浏览器', 'ok');
     return;
   }
   if (e.key === 'Delete' || e.key === 'Backspace') {

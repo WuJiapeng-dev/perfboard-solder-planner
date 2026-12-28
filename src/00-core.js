@@ -377,31 +377,46 @@ function migrateLegacyDipPins(st) {
 
 let saveTimer = null;
 let saveStateLabel = 'saved';
+let saveFailure = '';      // 当前失败周期：'' 正常 / 'bg' 底图没存下 / 'all' 全部没存下
+
+const SAVE_ERRORS = {
+  bg: { chip: '未保存底图', msg: '底图太大，浏览器存不下：布局已保存，底图未保存。建议点「保存工程文件」备份' },
+  all: { chip: '保存失败', msg: '自动保存失败：浏览器存储已满或不可用。请点「保存工程文件」备份当前布局' }
+};
 
 function scheduleSave() {
   saveStateLabel = 'saving';
-  setSaveUI('saving');
+  // 失败后保持错误状态，直到真正存成功
+  if (!saveFailure) setSaveUI('saving');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 260);
 }
 
-function saveNow() {
+function trySave(st) {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    saveStateLabel = 'saved';
-    setSaveUI('saved');
+    localStorage.setItem(STORE_KEY, JSON.stringify(st));
+    return true;
   } catch (err) {
-    try {
-      const copy = JSON.parse(JSON.stringify(state));
-      copy.bg.data = '';
-      localStorage.setItem(STORE_KEY, JSON.stringify(copy));
-      saveStateLabel = 'error';
-      setSaveUI('error', '底图过大，未保存底图');
-    } catch (err2) {
-      saveStateLabel = 'error';
-      setSaveUI('error', '自动保存失败');
-    }
+    return false;
   }
+}
+
+/** 返回是否完整保存；同一失败周期只提示一次（从丢底图恶化为全部失败时再提示一次），手动保存每次都答复 */
+function saveNow(manual) {
+  clearTimeout(saveTimer);
+  const failure = trySave(state) ? ''
+    : state.bg.data && trySave({ ...state, bg: { ...state.bg, data: '' } }) ? 'bg' : 'all';
+  const isNew = failure && failure !== saveFailure && saveFailure !== 'all';
+  saveFailure = failure;
+  saveStateLabel = failure ? 'error' : 'saved';
+  if (!failure) {
+    setSaveUI('saved');
+    return true;
+  }
+  const e = SAVE_ERRORS[failure];
+  setSaveUI('error', e.chip, e.msg);
+  if (isNew || manual === true) toast(e.msg, 'error', 7000);
+  return false;
 }
 
 function loadSaved() {

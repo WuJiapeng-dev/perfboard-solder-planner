@@ -260,13 +260,14 @@ svg {
 }
 
 .appbar-right {
-  margin-left: auto;
-  display: flex;
+  display: none; /* 只有抽屉按钮，≤1140 才显示 */
   align-items: center;
   gap: 8px;
 }
 
 .save-chip {
+  flex: 0 0 auto;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -292,7 +293,7 @@ svg {
 }
 .save-chip.is-error {
   background: var(--c-danger-soft);
-  color: var(--c-danger);
+  color: var(--c-danger-2);
 }
 
 /* ============================== 按钮 ============================== */
@@ -2083,8 +2084,8 @@ svg {
   .panel-right .panel-head {
     padding-right: 12px;
   }
-  .save-chip {
-    display: none;
+  .appbar-right {
+    display: flex;
   }
 }
 
@@ -2093,15 +2094,23 @@ svg {
     display: none;
   }
   .appbar {
-    gap: 10px;
+    gap: 8px 6px;
     padding: 8px 12px;
     flex-wrap: wrap;
   }
+  /* 第二行：板子规格 + 保存状态；状态宽度固定，文字变化时表单不跳动 */
   .board-form {
     order: 3;
-    width: 100%;
+    flex: 1 1 calc(100% - 100px);
+    min-width: 0;
     justify-content: center;
     padding: 3px 4px 3px 10px;
+  }
+  .save-chip {
+    order: 4;
+    min-width: 88px;
+    justify-content: center;
+    padding: 0 6px;
   }
   .board-form input {
     width: 50px;
@@ -2200,7 +2209,6 @@ svg {
     padding: 0 8px;
   }
   .appbar {
-    gap: 8px;
     padding: 7px 10px;
   }
   .board-form .bf-tag {
@@ -2302,8 +2310,8 @@ svg {
     <button class="btn btn-primary btn-sm" type="submit">生成板</button>
   </form>
 
+  <span class="save-chip" id="saveChip" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="saveText">已保存</span></span>
   <div class="appbar-right">
-    <span class="save-chip" id="saveChip" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="saveText">已保存</span></span>
     <button class="btn btn-ghost btn-sm only-narrow" id="btnOpenLib" type="button" aria-controls="panelLeft" aria-expanded="false">元件库</button>
     <button class="btn btn-ghost btn-sm only-narrow" id="btnOpenInspector" type="button" aria-controls="panelRight" aria-expanded="false">属性</button>
   </div>
@@ -2994,31 +3002,46 @@ function migrateLegacyDipPins(st) {
 
 let saveTimer = null;
 let saveStateLabel = 'saved';
+let saveFailure = '';      // 当前失败周期：'' 正常 / 'bg' 底图没存下 / 'all' 全部没存下
+
+const SAVE_ERRORS = {
+  bg: { chip: '未保存底图', msg: '底图太大，浏览器存不下：布局已保存，底图未保存。建议点「保存工程文件」备份' },
+  all: { chip: '保存失败', msg: '自动保存失败：浏览器存储已满或不可用。请点「保存工程文件」备份当前布局' }
+};
 
 function scheduleSave() {
   saveStateLabel = 'saving';
-  setSaveUI('saving');
+  // 失败后保持错误状态，直到真正存成功
+  if (!saveFailure) setSaveUI('saving');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 260);
 }
 
-function saveNow() {
+function trySave(st) {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    saveStateLabel = 'saved';
-    setSaveUI('saved');
+    localStorage.setItem(STORE_KEY, JSON.stringify(st));
+    return true;
   } catch (err) {
-    try {
-      const copy = JSON.parse(JSON.stringify(state));
-      copy.bg.data = '';
-      localStorage.setItem(STORE_KEY, JSON.stringify(copy));
-      saveStateLabel = 'error';
-      setSaveUI('error', '底图过大，未保存底图');
-    } catch (err2) {
-      saveStateLabel = 'error';
-      setSaveUI('error', '自动保存失败');
-    }
+    return false;
   }
+}
+
+/** 返回是否完整保存；同一失败周期只提示一次（从丢底图恶化为全部失败时再提示一次），手动保存每次都答复 */
+function saveNow(manual) {
+  clearTimeout(saveTimer);
+  const failure = trySave(state) ? ''
+    : state.bg.data && trySave({ ...state, bg: { ...state.bg, data: '' } }) ? 'bg' : 'all';
+  const isNew = failure && failure !== saveFailure && saveFailure !== 'all';
+  saveFailure = failure;
+  saveStateLabel = failure ? 'error' : 'saved';
+  if (!failure) {
+    setSaveUI('saved');
+    return true;
+  }
+  const e = SAVE_ERRORS[failure];
+  setSaveUI('error', e.chip, e.msg);
+  if (isNew || manual === true) toast(e.msg, 'error', 7000);
+  return false;
 }
 
 function loadSaved() {
@@ -5292,7 +5315,7 @@ const isCoarse = () => !!(window.matchMedia && window.matchMedia('(pointer: coar
 
 /* ------------------------------ 提示条 ------------------------------ */
 
-function toast(msg, kind) {
+function toast(msg, kind, ms = 2600) {
   if (!els.toasts) return;
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ' is-' + kind : '');
@@ -5302,7 +5325,7 @@ function toast(msg, kind) {
   setTimeout(() => {
     el.classList.add('is-out');
     setTimeout(() => el.remove(), 220);
-  }, 2600);
+  }, ms);
 }
 
 /* ------------------------------ 确认框 ------------------------------ */
@@ -5324,8 +5347,9 @@ function closeConfirm() {
 
 /* ------------------------------ 保存 / 历史 UI ------------------------------ */
 
-function setSaveUI(kind, msg) {
+function setSaveUI(kind, msg, detail) {
   if (!els.saveChip) return;
+  els.saveChip.title = detail || '';
   els.saveChip.classList.toggle('is-saving', kind === 'saving');
   els.saveChip.classList.toggle('is-error', kind === 'error');
   if (els.saveText) {
@@ -6870,8 +6894,7 @@ function onKeyDown(e) {
   }
   if (mod && e.key.toLowerCase() === 's') {
     e.preventDefault();
-    saveNow();
-    toast('已保存到本机浏览器', 'ok');
+    if (saveNow(true)) toast('已保存到本机浏览器', 'ok');
     return;
   }
   if (e.key === 'Delete' || e.key === 'Backspace') {
