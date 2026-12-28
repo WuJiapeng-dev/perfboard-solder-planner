@@ -814,11 +814,11 @@ function loadDemo() {
     syncBoardInputs();
     scheduleSave();
     fitZoom();
-    toast('已载入 NE555 闪烁灯示例，可点元件看引脚网络', 'ok');
+    toast('已载入 NE555 示例，可点元件查看引脚网络', 'ok');
   };
 
   if (state.components.length || state.traces.length) {
-    askConfirm('载入示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入示例');
+    askConfirm('载入 NE555 示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入 NE555 示例');
   } else {
     run();
   }

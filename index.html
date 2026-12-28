@@ -2518,7 +2518,7 @@ button.check-item::after {
         <span><b>4</b> 生成背面走线</span>
       </div>
       <div class="coach-actions">
-        <button class="btn btn-sm btn-outline" id="btnCoachDemo" type="button">看示例</button>
+        <button class="btn btn-sm btn-outline" id="btnCoachDemo" type="button" aria-label="载入 NE555 示例" title="载入 NE555 示例">看示例</button>
         <button class="btn btn-ghost btn-icon btn-sm" id="btnCoachClose" type="button" aria-label="关闭新手提示">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
@@ -2659,7 +2659,7 @@ button.check-item::after {
         <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">保存工程文件</button>
         <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">打开工程文件</button>
         <button class="btn btn-outline btn-sm" id="btnExportPng" type="button">导出 PNG</button>
-        <button class="btn btn-outline btn-sm" id="btnDemo" type="button">载入示例</button>
+        <button class="btn btn-outline btn-sm" id="btnDemo" type="button">载入 NE555 示例</button>
         <button class="btn btn-danger-soft btn-sm" id="btnClear" type="button">清空画布</button>
         <button class="btn btn-danger-soft btn-sm" id="btnReset" type="button">全部重置</button>
       </div>
@@ -5241,11 +5241,11 @@ function loadDemo() {
     syncBoardInputs();
     scheduleSave();
     fitZoom();
-    toast('已载入 NE555 闪烁灯示例，可点元件看引脚网络', 'ok');
+    toast('已载入 NE555 示例，可点元件查看引脚网络', 'ok');
   };
 
   if (state.components.length || state.traces.length) {
-    askConfirm('载入示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入示例');
+    askConfirm('载入 NE555 示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入 NE555 示例');
   } else {
     run();
   }
