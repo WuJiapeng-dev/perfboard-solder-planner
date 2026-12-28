@@ -23,6 +23,7 @@ const els = {
   scrim: document.getElementById('scrim'),
   confirmDlg: document.getElementById('confirmDlg'),
   customDlg: document.getElementById('customDlg'),
+  netDlg: document.getElementById('netDlg'),
   miniGrid: document.getElementById('miniGrid'),
   toasts: document.getElementById('toasts'),
   stage: document.getElementById('stage')
@@ -33,6 +34,7 @@ const ICON = {
   rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
   cursor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l6.2 16 2.3-6.4L20 10.2 5 3z"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 };
@@ -188,7 +190,6 @@ function renderContextBar(force) {
       <span class="ctx-label">焊盘网络</span>
       <input class="ctx-input" id="padNetInput" list="netOptions" type="text" maxlength="24"
         placeholder="如 GND / VCC" value="${esc(padNet)}" aria-label="当前网络名">
-      <datalist id="netOptions">${netOptionsHTML()}</datalist>
       <div class="seg" role="group" aria-label="焊盘模式">
         <button class="seg-btn" type="button" data-padmode="add" aria-pressed="${padMode === 'add'}">设为焊盘</button>
         <button class="seg-btn" type="button" data-padmode="remove" aria-pressed="${padMode === 'remove'}">移除焊盘</button>
@@ -333,7 +334,7 @@ function renderInspector() {
           const pad = state.pads[padKey(p.x, p.y)];
           return `<div class="pin-row">
             <span class="pin-no">${p.num != null ? esc(p.num) : ''}</span>
-            <input class="pin-net" data-pin="${p.num}" type="text" maxlength="24" value="${esc(pad ? pad.net : '')}"
+            <input class="pin-net" list="netOptions" data-pin="${p.num}" type="text" maxlength="24" value="${esc(pad ? pad.net : '')}"
               placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
           </div>`;
         }).join('')}</div>
@@ -353,7 +354,7 @@ function renderInspector() {
     </div>
     <div class="field" style="margin-bottom:10px">
       <label for="traceNet">网络名（用于冲突检查）</label>
-      <input id="traceNet" data-field="traceNet" type="text" maxlength="24" value="${esc(t.net)}" placeholder="未命名">
+      <input id="traceNet" list="netOptions" data-field="traceNet" type="text" maxlength="24" value="${esc(t.net)}" placeholder="未命名">
     </div>
     <p class="pane-hint">拖动线体整体平移；拖白色圆点移拐点；双击线体加折点；双击圆点删折点。</p>`;
   } else if (selection.type === 'pad') {
@@ -369,7 +370,7 @@ function renderInspector() {
     </div>
     <div class="field">
       <label for="padNetOne">网络名</label>
-      <input id="padNetOne" data-field="padNet" type="text" maxlength="24" value="${esc(p.net)}" placeholder="如 GND">
+      <input id="padNetOne" list="netOptions" data-field="padNet" type="text" maxlength="24" value="${esc(p.net)}" placeholder="如 GND">
       <p class="field-hint">留空表示焊盘存在但暂不参与生成走线。</p>
     </div>`;
   }
@@ -385,16 +386,101 @@ function renderNetList() {
   refreshNetColors();
   if (highlightNet && !nets.some((n) => n.name === highlightNet)) highlightNet = null;
   els.netCount.textContent = String(nets.length);
+  updateNetDatalist();
   if (!nets.length) {
     els.netList.innerHTML = `<p class="pane-empty">还没有网络。用「焊盘」工具给孔位命名，同名焊盘才能连起来。</p>`;
     return;
   }
-  els.netList.innerHTML = nets.map((n) => `
+  els.netList.innerHTML = nets.map((n) => `<div class="net-item">
     <button class="net-row" type="button" data-net-row="${esc(n.name)}" aria-pressed="${highlightNet === n.name}">
       <span class="net-dot" style="--net:${netColor(n.name)}" aria-hidden="true"></span>
       <span class="net-name">${esc(n.name)}</span>
       <span class="net-count">${n.pads.length}</span>
-    </button>`).join('');
+    </button>
+    <button class="net-edit" type="button" data-net-edit="${esc(n.name)}" aria-label="重命名网络 ${esc(n.name)}" title="重命名 / 合并">${ICON.pencil}</button>
+  </div>`).join('');
+}
+
+/** 列表重绘后把焦点放回同一个网络的按钮上 */
+function focusNetButton(key, name) {
+  const btn = $$('button', els.netList).find((b) => b.dataset[key] === name);
+  if (btn) btn.focus({ preventScroll: true });
+}
+
+/* ------------------------------ 网络重命名对话框 ------------------------------ */
+
+let netEdit = null;   // { from, mergeOk }：mergeOk 是已提示过合并、等待再次确认的目标名
+
+function setNetDlgNotice(error, merge) {
+  document.getElementById('netError').hidden = !error;
+  const el = document.getElementById('netMerge');
+  el.hidden = !merge;
+  el.textContent = merge || '';
+  document.getElementById('btnNetSave').textContent = merge ? '合并' : '保存';
+}
+
+function openNetDialog(name) {
+  netEdit = { from: name, mergeOk: '' };
+  const input = document.getElementById('netNewName');
+  input.value = name;
+  setNetDlgNotice(false, '');
+  els.netDlg.showModal();
+  input.focus();
+  input.select();
+}
+
+function submitNetDialog() {
+  if (!netEdit) return;
+  const { from } = netEdit;
+  const to = normNet(document.getElementById('netNewName').value);
+  if (!to) {
+    setNetDlgNotice(true, '');
+    return;
+  }
+  const target = netUsage(to);
+  if (to !== from && (target.pads || target.traces) && netEdit.mergeOk !== to) {
+    netEdit.mergeOk = to;
+    setNetDlgNotice(false, `将合并到已有网络 ${to}（当前 ${target.pads} 个焊盘），合并后两者视为同一网络。确认请点「合并」。`);
+    return;
+  }
+  els.netDlg.close();
+  if (renameNet(from, to)) focusNetButton('netEdit', to);
+}
+
+/* ------------------------------ 画布定位 ------------------------------ */
+
+/** 板坐标 → 屏幕坐标。取 #mirrorRoot 的矩阵，背面镜像已包含在内 */
+function boardToScreen(x, y) {
+  const root = document.getElementById('mirrorRoot');
+  const m = root && root.getScreenCTM();
+  if (!m) return null;
+  const pt = boardSvg.createSVGPoint();
+  pt.x = px(x);
+  pt.y = py(y);
+  return pt.matrixTransform(m);
+}
+
+function centerOnScreenPoint(p) {
+  const r = canvasScroll.getBoundingClientRect();
+  canvasScroll.scrollLeft += p.x - (r.left + canvasScroll.clientWidth / 2);
+  canvasScroll.scrollTop += p.y - (r.top + canvasScroll.clientHeight / 2);
+}
+
+/** 焊盘整体不在可视区时滚动过去；范围比可视区还大时，改为对准离中心最近的焊盘 */
+function revealNet(name) {
+  const pts = Object.keys(state.pads).filter((k) => state.pads[k].net === name)
+    .map((k) => { const { x, y } = parseKey(k); return boardToScreen(x, y); }).filter(Boolean);
+  if (!pts.length) return;
+  const r = canvasScroll.getBoundingClientRect();
+  const w = canvasScroll.clientWidth, h = canvasScroll.clientHeight, m = 24;
+  const visible = (p) => p.x >= r.left + m && p.x <= r.left + w - m && p.y >= r.top + m && p.y <= r.top + h - m;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const mid = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  if (visible(mid) && pts.some(visible)) return;
+  const fits = maxX - minX <= w - m * 2 && maxY - minY <= h - m * 2;
+  const dist = (p) => Math.hypot(p.x - mid.x, p.y - mid.y);
+  centerOnScreenPoint(fits ? mid : pts.reduce((a, b) => (dist(b) < dist(a) ? b : a)));
 }
 
 /* ------------------------------ 底图面板 ------------------------------ */
@@ -1324,12 +1410,31 @@ function bindEvents() {
 
   // 网络列表
   els.netList.addEventListener('click', (e) => {
+    const edit = e.target.closest('[data-net-edit]');
+    if (edit) {
+      openNetDialog(edit.dataset.netEdit);
+      return;
+    }
     const row = e.target.closest('[data-net-row]');
     if (!row) return;
     const name = row.dataset.netRow;
     highlightNet = highlightNet === name ? null : name;
     renderNetList();
     renderOverlay();
+    focusNetButton('netRow', name);
+    if (highlightNet) revealNet(name);
+  });
+  document.getElementById('netForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitNetDialog();
+  });
+  document.getElementById('netNewName').addEventListener('input', () => {
+    if (netEdit) netEdit.mergeOk = '';
+    setNetDlgNotice(false, '');
+  });
+  document.getElementById('btnNetCancel').addEventListener('click', () => els.netDlg.close());
+  els.netDlg.addEventListener('click', (e) => {
+    if (e.target === els.netDlg) els.netDlg.close();
   });
 
   // 底图

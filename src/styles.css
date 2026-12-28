@@ -1510,6 +1510,21 @@ svg {
   color: var(--c-ink-4);
 }
 
+.field-error {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-danger-2);
+}
+.field-notice {
+  padding: 8px 10px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--c-ink-2);
+}
+
 .mini-btn {
   height: 26px;
   padding: 0 8px;
@@ -1577,7 +1592,38 @@ svg {
   overflow-y: auto;
   scrollbar-width: thin;
 }
+.net-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.net-edit {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-ink-4);
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur);
+}
+.net-edit:hover {
+  background: var(--c-surface-3);
+  color: var(--c-primary-2);
+}
+.net-edit svg {
+  width: 14px;
+  height: 14px;
+}
+.net-item :focus-visible {
+  outline-offset: -2px;
+}
 .net-row {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2174,6 +2220,10 @@ svg {
 
 /* 触屏：关键按钮命中高度不小于 32px */
 @media (pointer: coarse) {
+  .net-row,
+  .net-edit {
+    height: 32px;
+  }
   .statusbar .btn-xs,
   .statusbar .vs-btn,
   .statusbar .zoom-value {

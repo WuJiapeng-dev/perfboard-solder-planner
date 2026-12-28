@@ -192,6 +192,7 @@ let placing = null;        // 正在放置的元件定义
 let hoverGhost = null;     // 放置/拖拽预览
 let drag = null;           // 拖拽会话
 let highlightNet = null;   // 高亮的网络名
+let lastRename = null;     // 最近一次网络重命名：{ snap, highlight }
 let zoom = 1;
 let padMode = 'add';
 let padNet = '';
@@ -215,6 +216,12 @@ function undo() {
   const prev = history.undo.pop();
   history.redo.push(cur);
   applyState(JSON.parse(prev), { silent: true });
+  // 撤销网络重命名时，把当时的高亮也还原
+  if (lastRename && lastRename.snap === prev && lastRename.highlight) {
+    highlightNet = lastRename.highlight;
+    renderNetList();
+    renderOverlay();
+  }
   syncHistoryUI();
   scheduleSave();
   toast('已撤销上一步');

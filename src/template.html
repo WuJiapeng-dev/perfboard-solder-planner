@@ -348,6 +348,31 @@
   </div>
 </dialog>
 
+<dialog class="dlg dlg-sm" id="netDlg" aria-labelledby="netDlgTitle">
+  <form method="dialog" id="netForm" novalidate>
+    <div class="dlg-head">
+      <div>
+        <h2 id="netDlgTitle">重命名网络</h2>
+        <p>焊盘和走线会一起改，可用撤销恢复</p>
+      </div>
+    </div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="netNewName">网络名（1–24 字）</label>
+        <input id="netNewName" type="text" maxlength="24" autocomplete="off" aria-describedby="netError netMerge">
+        <p class="field-error" id="netError" role="alert" hidden>网络名不能为空</p>
+        <p class="field-notice" id="netMerge" role="status" hidden></p>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-ghost" type="button" id="btnNetCancel">取消</button>
+      <button class="btn btn-primary" type="submit" id="btnNetSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="netOptions"></datalist>
+
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <script>

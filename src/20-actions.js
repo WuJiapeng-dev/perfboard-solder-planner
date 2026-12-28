@@ -164,6 +164,39 @@ function setPadNet(key, net) {
   scheduleSave();
 }
 
+/* ------------------------------ 网络重命名 / 合并 ------------------------------ */
+
+function netUsage(name) {
+  return {
+    pads: Object.values(state.pads).filter((p) => p.net === name).length,
+    traces: state.traces.filter((t) => t.net === name).length
+  };
+}
+
+/** 整个网络改名；目标名已存在就等于合并。只记一条撤销 */
+function renameNet(from, to) {
+  to = normNet(to);
+  if (!to || to === from) return false;
+  const moved = netUsage(from);
+  const target = netUsage(to);
+  if (!moved.pads && !moved.traces) return false;
+  const snap = snapshot();
+  Object.values(state.pads).forEach((p) => { if (p.net === from) p.net = to; });
+  state.traces.forEach((t) => { if (t.net === from) t.net = to; });
+  pushUndo(snap);
+  lastRename = { snap, highlight: highlightNet };
+  if (highlightNet === from) highlightNet = to;
+  if (padNet === from) {
+    padNet = to;
+    renderContextBar(true);
+  }
+  afterChange();
+  toast(target.pads || target.traces
+    ? `已把 ${from} 合并到 ${to}，共 ${moved.pads + target.pads} 个焊盘`
+    : `已将 ${from} 重命名为 ${to}（${moved.pads} 个焊盘、${moved.traces} 条走线）`, 'ok');
+  return true;
+}
+
 /* ------------------------------ 焊盘 ------------------------------ */
 
 function applyPadAt(x, y) {
