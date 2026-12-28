@@ -319,7 +319,7 @@ function renderInspector() {
       </div>`;
     }
     if (c.occupy) {
-      html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或自动连线。</p>`;
+      html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或点「生成背面走线」。</p>`;
     } else {
       html += `<div class="prop-section">
         <div class="prop-section-title"><span>引脚网络</span><span class="pill">${pins.length}</span></div>
@@ -331,7 +331,7 @@ function renderInspector() {
               placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
           </div>`;
         }).join('')}</div>
-        <p class="field-hint" style="margin-top:6px">填相同的网络名（如 GND、VCC）即可被自动连线。</p>
+        <p class="field-hint" style="margin-top:6px">填相同的网络名（如 GND、VCC）即可用「生成背面走线」连起来。</p>
       </div>`;
     }
   } else if (selection.type === 'trace') {
@@ -364,7 +364,7 @@ function renderInspector() {
     <div class="field">
       <label for="padNetOne">网络名</label>
       <input id="padNetOne" data-field="padNet" type="text" maxlength="24" value="${esc(p.net)}" placeholder="如 GND">
-      <p class="field-hint">留空表示焊盘存在但暂不参与自动连线。</p>
+      <p class="field-hint">留空表示焊盘存在但暂不参与生成走线。</p>
     </div>`;
   }
   els.inspector.innerHTML = html;
@@ -379,7 +379,7 @@ function renderNetList() {
   if (highlightNet && !nets.some((n) => n.name === highlightNet)) highlightNet = null;
   els.netCount.textContent = String(nets.length);
   if (!nets.length) {
-    els.netList.innerHTML = `<p class="pane-empty">还没有网络。用「焊盘」工具给孔位命名，同名焊盘才能自动连线。</p>`;
+    els.netList.innerHTML = `<p class="pane-empty">还没有网络。用「焊盘」工具给孔位命名，同名焊盘才能连起来。</p>`;
     return;
   }
   els.netList.innerHTML = nets.map((n) => `

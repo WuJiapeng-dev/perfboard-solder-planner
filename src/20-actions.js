@@ -888,10 +888,10 @@ function showDesignCheck() {
       <div class="check-list">${r.unconnected.map((n) =>
         `<div class="check-item"><span class="check-dot is-warn"></span><b>${esc(n.name)}</b> · ${n.pads} 个焊盘分成 ${n.parts} 段</div>`
       ).join('')}</div>
-      <p class="pane-hint">可以点「自动连线」按网络补全，或手动用焊锡线 / 飞线连接。</p></div>`;
+      <p class="pane-hint">可以点「生成背面走线」按网络补全，或手动用焊锡线 / 飞线连接。</p></div>`;
   }
   if (!bad && r.unnamed > 0) {
-    html += `<p class="pane-hint">还有 ${r.unnamed} 个未命名焊盘，它们不参与自动连线。</p>`;
+    html += `<p class="pane-hint">还有 ${r.unnamed} 个未命名焊盘，它们不参与生成走线。</p>`;
   }
   body.innerHTML = html;
   const dlg = document.getElementById('checkDlg');
