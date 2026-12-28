@@ -1,0 +1,705 @@
+{
+ "app": "perfboard-studio",
+ "v": 1,
+ "cols": 30,
+ "rows": 16,
+ "components": [
+  {
+   "uid": "c1v6c",
+   "name": "DIP-8 芯片",
+   "ref": "U1",
+   "kind": "dip",
+   "libId": "dip8",
+   "baseW": 4,
+   "baseH": 4,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 3,
+     "num": 1
+    },
+    {
+     "dx": 1,
+     "dy": 3,
+     "num": 2
+    },
+    {
+     "dx": 2,
+     "dy": 3,
+     "num": 3
+    },
+    {
+     "dx": 3,
+     "dy": 3,
+     "num": 4
+    },
+    {
+     "dx": 3,
+     "dy": 0,
+     "num": 5
+    },
+    {
+     "dx": 2,
+     "dy": 0,
+     "num": 6
+    },
+    {
+     "dx": 1,
+     "dy": 0,
+     "num": 7
+    },
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 8
+    }
+   ],
+   "x": 8,
+   "y": 6,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c2w6b",
+   "name": "电阻",
+   "ref": "R1",
+   "kind": "resistor",
+   "libId": "resistor",
+   "baseW": 6,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1
+    },
+    {
+     "dx": 5,
+     "dy": 0,
+     "num": 2
+    }
+   ],
+   "x": 14,
+   "y": 6,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c3m7u",
+   "name": "电阻",
+   "ref": "R2",
+   "kind": "resistor",
+   "libId": "resistor",
+   "baseW": 6,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1
+    },
+    {
+     "dx": 5,
+     "dy": 0,
+     "num": 2
+    }
+   ],
+   "x": 14,
+   "y": 9,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c47dt",
+   "name": "电阻",
+   "ref": "R3",
+   "kind": "resistor",
+   "libId": "resistor",
+   "baseW": 6,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1
+    },
+    {
+     "dx": 5,
+     "dy": 0,
+     "num": 2
+    }
+   ],
+   "x": 14,
+   "y": 12,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c51q6",
+   "name": "电容",
+   "ref": "C1",
+   "kind": "cap",
+   "libId": "cap",
+   "baseW": 2,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1
+    },
+    {
+     "dx": 1,
+     "dy": 0,
+     "num": 2
+    }
+   ],
+   "x": 22,
+   "y": 9,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c6tdq",
+   "name": "LED",
+   "ref": "D1",
+   "kind": "led",
+   "libId": "led",
+   "baseW": 2,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1,
+     "label": "A"
+    },
+    {
+     "dx": 1,
+     "dy": 0,
+     "num": 2,
+     "label": "K"
+    }
+   ],
+   "x": 22,
+   "y": 12,
+   "rot": 0,
+   "occupy": false
+  },
+  {
+   "uid": "c78rv",
+   "name": "排针",
+   "ref": "J1",
+   "kind": "header",
+   "libId": "header4",
+   "baseW": 4,
+   "baseH": 1,
+   "basePins": [
+    {
+     "dx": 0,
+     "dy": 0,
+     "num": 1
+    },
+    {
+     "dx": 1,
+     "dy": 0,
+     "num": 2
+    },
+    {
+     "dx": 2,
+     "dy": 0,
+     "num": 3
+    },
+    {
+     "dx": 3,
+     "dy": 0,
+     "num": 4
+    }
+   ],
+   "x": 3,
+   "y": 3,
+   "rot": 0,
+   "occupy": false
+  }
+ ],
+ "traces": [
+  {
+   "uid": "t8z9p",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 23,
+     "y": 9
+    },
+    {
+     "x": 23,
+     "y": 12
+    }
+   ],
+   "net": "GND",
+   "auto": true
+  },
+  {
+   "uid": "t9oio",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 19,
+     "y": 9
+    },
+    {
+     "x": 22,
+     "y": 9
+    }
+   ],
+   "net": "THR",
+   "auto": true
+  },
+  {
+   "uid": "tao40",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 19,
+     "y": 12
+    },
+    {
+     "x": 22,
+     "y": 12
+    }
+   ],
+   "net": "LED_A",
+   "auto": true
+  },
+  {
+   "uid": "tbb10",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 9,
+     "y": 9
+    },
+    {
+     "x": 9,
+     "y": 10
+    },
+    {
+     "x": 12,
+     "y": 10
+    },
+    {
+     "x": 12,
+     "y": 5
+    },
+    {
+     "x": 10,
+     "y": 5
+    },
+    {
+     "x": 10,
+     "y": 6
+    }
+   ],
+   "net": "THR",
+   "auto": true
+  },
+  {
+   "uid": "tc93c",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 11,
+     "y": 9
+    },
+    {
+     "x": 11,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 6
+    },
+    {
+     "x": 8,
+     "y": 6
+    }
+   ],
+   "net": "VCC",
+   "auto": true
+  },
+  {
+   "uid": "tdodm",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 11,
+     "y": 9
+    },
+    {
+     "x": 11,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 8
+    },
+    {
+     "x": 7,
+     "y": 4
+    },
+    {
+     "x": 14,
+     "y": 4
+    },
+    {
+     "x": 14,
+     "y": 6
+    }
+   ],
+   "net": "VCC",
+   "auto": true
+  },
+  {
+   "uid": "te393",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 8,
+     "y": 6
+    },
+    {
+     "x": 3,
+     "y": 6
+    },
+    {
+     "x": 3,
+     "y": 3
+    }
+   ],
+   "net": "VCC",
+   "auto": true
+  },
+  {
+   "uid": "tf2le",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 14,
+     "y": 9
+    },
+    {
+     "x": 14,
+     "y": 7
+    },
+    {
+     "x": 19,
+     "y": 7
+    },
+    {
+     "x": 19,
+     "y": 6
+    }
+   ],
+   "net": "DIS",
+   "auto": true
+  },
+  {
+   "uid": "tg8lu",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 8,
+     "y": 9
+    },
+    {
+     "x": 2,
+     "y": 9
+    },
+    {
+     "x": 2,
+     "y": 2
+    },
+    {
+     "x": 4,
+     "y": 2
+    },
+    {
+     "x": 4,
+     "y": 3
+    }
+   ],
+   "net": "GND",
+   "auto": true
+  },
+  {
+   "uid": "thnfz",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 9,
+     "y": 9
+    },
+    {
+     "x": 9,
+     "y": 10
+    },
+    {
+     "x": 19,
+     "y": 10
+    },
+    {
+     "x": 19,
+     "y": 9
+    }
+   ],
+   "net": "THR",
+   "auto": true
+  },
+  {
+   "uid": "tiugr",
+   "kind": "solder",
+   "pts": [
+    {
+     "x": 8,
+     "y": 9
+    },
+    {
+     "x": 8,
+     "y": 11
+    },
+    {
+     "x": 23,
+     "y": 11
+    },
+    {
+     "x": 23,
+     "y": 9
+    }
+   ],
+   "net": "GND",
+   "auto": true
+  },
+  {
+   "uid": "tj4ia",
+   "kind": "jumper",
+   "pts": [
+    {
+     "x": 10,
+     "y": 9
+    },
+    {
+     "x": 10,
+     "y": 12
+    },
+    {
+     "x": 14,
+     "y": 12
+    }
+   ],
+   "net": "OUT",
+   "auto": true,
+   "fallback": true
+  },
+  {
+   "uid": "tke9p",
+   "kind": "jumper",
+   "pts": [
+    {
+     "x": 9,
+     "y": 6
+    },
+    {
+     "x": 9,
+     "y": 5
+    },
+    {
+     "x": 13,
+     "y": 5
+    },
+    {
+     "x": 13,
+     "y": 9
+    },
+    {
+     "x": 14,
+     "y": 9
+    }
+   ],
+   "net": "DIS",
+   "auto": true,
+   "fallback": true
+  },
+  {
+   "uid": "tlyki",
+   "kind": "jumper",
+   "pts": [
+    {
+     "x": 10,
+     "y": 9
+    },
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 5,
+     "y": 10
+    },
+    {
+     "x": 5,
+     "y": 3
+    }
+   ],
+   "net": "OUT",
+   "auto": true,
+   "fallback": true
+  }
+ ],
+ "pads": {
+  "8,9": {
+   "net": "GND",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 1
+  },
+  "9,9": {
+   "net": "THR",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 2
+  },
+  "10,9": {
+   "net": "OUT",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 3
+  },
+  "11,9": {
+   "net": "VCC",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 4
+  },
+  "11,6": {
+   "net": "CTRL",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 5
+  },
+  "10,6": {
+   "net": "THR",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 6
+  },
+  "9,6": {
+   "net": "DIS",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 7
+  },
+  "8,6": {
+   "net": "VCC",
+   "source": "pin",
+   "owner": "c1v6c",
+   "pin": 8
+  },
+  "14,6": {
+   "net": "VCC",
+   "source": "pin",
+   "owner": "c2w6b",
+   "pin": 1
+  },
+  "19,6": {
+   "net": "DIS",
+   "source": "pin",
+   "owner": "c2w6b",
+   "pin": 2
+  },
+  "14,9": {
+   "net": "DIS",
+   "source": "pin",
+   "owner": "c3m7u",
+   "pin": 1
+  },
+  "19,9": {
+   "net": "THR",
+   "source": "pin",
+   "owner": "c3m7u",
+   "pin": 2
+  },
+  "14,12": {
+   "net": "OUT",
+   "source": "pin",
+   "owner": "c47dt",
+   "pin": 1
+  },
+  "19,12": {
+   "net": "LED_A",
+   "source": "pin",
+   "owner": "c47dt",
+   "pin": 2
+  },
+  "22,9": {
+   "net": "THR",
+   "source": "pin",
+   "owner": "c51q6",
+   "pin": 1
+  },
+  "23,9": {
+   "net": "GND",
+   "source": "pin",
+   "owner": "c51q6",
+   "pin": 2
+  },
+  "22,12": {
+   "net": "LED_A",
+   "source": "pin",
+   "owner": "c6tdq",
+   "pin": 1
+  },
+  "23,12": {
+   "net": "GND",
+   "source": "pin",
+   "owner": "c6tdq",
+   "pin": 2
+  },
+  "3,3": {
+   "net": "VCC",
+   "source": "pin",
+   "owner": "c78rv",
+   "pin": 1
+  },
+  "4,3": {
+   "net": "GND",
+   "source": "pin",
+   "owner": "c78rv",
+   "pin": 2
+  },
+  "5,3": {
+   "net": "OUT",
+   "source": "pin",
+   "owner": "c78rv",
+   "pin": 3
+  },
+  "6,3": {
+   "net": "",
+   "source": "pin",
+   "owner": "c78rv",
+   "pin": 4
+  }
+ },
+ "customDefs": [],
+ "bg": {
+  "data": "",
+  "opacity": 0.35
+ },
+ "compOpacity": 100,
+ "sideBg": true,
+ "viewMode": "back",
+ "solderColor": "net"
+}

@@ -41,7 +41,6 @@ const ICON = {
 
 let ctxKey = '';
 let confirmCb = null;
-let customDraft = null;
 let pointer = { down: false, mode: null, start: null, last: null, moved: false };
 let lastFocus = null;
 
@@ -231,48 +230,30 @@ function updateNetDatalist() {
 
 /* ------------------------------ 元件库 ------------------------------ */
 
-function renderLibrary() {
-  const groups = new Map();
-  LIB.forEach((d) => {
-    if (!groups.has(d.group)) groups.set(d.group, []);
-    groups.get(d.group).push(d);
-  });
-  const parts = [];
-  groups.forEach((items, name) => {
-    parts.push(`<section class="lib-group"><h3>${esc(name)}</h3>`);
-    items.forEach((d) => {
-      parts.push(`<div class="lib-item">
-        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-lib="${d.id}" aria-label="放置 ${esc(d.name)}">
-          <span class="lib-thumb" aria-hidden="true">${libThumbSVG(d)}</span>
-          <span class="lib-text">
-            <strong>${esc(d.name)}</strong>
-            <em>${esc(d.spec)}</em>
-            <small>${esc(d.note)}</small>
-          </span>
-        </button>
-      </div>`);
-    });
-    parts.push('</section>');
-  });
+const LIB_GROUPS = ['基础', '半导体', '芯片', '显示', '接插件'];
 
-  if (state.customDefs.length) {
-    parts.push('<section class="lib-group"><h3>自定义</h3>');
-    state.customDefs.forEach((d) => {
-      parts.push(`<div class="lib-item">
-        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-def="${d.id}" aria-label="放置自定义元件 ${esc(d.name)}">
-          <span class="lib-thumb" aria-hidden="true">${libThumbSVG({ ...d, kind: 'custom' })}</span>
-          <span class="lib-text">
-            <strong>${esc(d.name)}</strong>
-            <em>${d.w}×${d.h} 格 · ${d.pins.length} 脚</em>
-            <small>自定义元件</small>
-          </span>
-        </button>
-        <button class="lib-del" type="button" data-del-def="${d.id}" aria-label="删除自定义元件 ${esc(d.name)}">${ICON.trash}</button>
-      </div>`);
-    });
-    parts.push('</section>');
-  }
-  els.libList.innerHTML = parts.join('');
+function libCardHTML(d, custom) {
+  const id = esc(d.id), name = esc(d.name);
+  const changed = !custom && state.libOverrides[d.id];
+  const note = custom ? '自定义元件' : changed ? '已修改，编辑里可恢复默认' : esc(d.note);
+  return `<div class="lib-item">
+    <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-lib="${id}" title="${note}" aria-label="放置 ${name}">
+      <span class="lib-thumb" aria-hidden="true">${libThumbSVG(d)}</span>
+      <strong>${name}</strong>
+      <em>${esc(specText(d))}</em>
+      <small>${note}</small>
+    </button>
+    <button class="lib-act" type="button" data-edit-def="${id}" aria-label="编辑 ${name}" title="编辑尺寸 / 引脚">${ICON.pencil}</button>
+    ${custom ? `<button class="lib-act is-del" type="button" data-del-def="${id}" aria-label="删除自定义元件 ${name}" title="删除">${ICON.trash}</button>` : ''}
+  </div>`;
+}
+
+function renderLibrary() {
+  const groups = LIB_GROUPS.map((g) => [g, LIB.filter((d) => d.group === g).map((d) => libCardHTML(getDef(d.id)))]);
+  if (state.customDefs.length) groups.push(['自定义', state.customDefs.map((d) => libCardHTML(getDef(d.id), true))]);
+  document.getElementById('libNav').innerHTML = groups.map(([g]) => `<button type="button" data-group="${g}">${g}</button>`).join('');
+  els.libList.innerHTML = groups.map(([g, cards]) => `<section class="lib-group" data-group="${g}">
+    <h3>${g}<span class="pill">${cards.length}</span></h3><div class="lib-grid">${cards.join('')}</div></section>`).join('');
 }
 
 /* ------------------------------ 属性面板 ------------------------------ */
@@ -295,7 +276,6 @@ function renderInspector() {
         <div class="kv"><b>${state.traces.length}</b><span>走线</span></div>
         <div class="kv"><b>${collectNets().length}</b><span>网络</span></div>
       </div>
-      <button class="btn btn-outline btn-sm" type="button" data-act="demo">载入 NE555 示例</button>
     </div>`;
   } else if (selection.type === 'component') {
     const c = state.components.find((x) => x.uid === selection.uid);
@@ -319,22 +299,18 @@ function renderInspector() {
     html += `<div class="prop-rows">
       <div class="prop-row"><span>位置</span><b>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行</b></div>
       <div class="prop-row"><span>旋转</span><span class="btn-row"><button class="mini-btn" type="button" data-act="rotate">${ICON.rotate.replace('<svg', '<svg style="width:12px;height:12px;display:inline-block;vertical-align:-2px"')} 旋转 90°</button></span></div>
-    </div>`;
-    if (c.kind === 'header') {
-      html += `<div class="field" style="margin-top:10px">
-        <label for="headerCount">针数（2–20）</label>
-        <input id="headerCount" data-field="headerCount" type="number" min="2" max="20" value="${g.pins.length}" inputmode="numeric">
-      </div>`;
-    }
+    </div>
+    <button class="btn btn-outline btn-sm btn-block prop-edit" type="button" data-act="edit">${ICON.pencil} 编辑尺寸 / 引脚</button>`;
     if (c.occupy) {
       html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或点「生成背面走线」。</p>`;
     } else {
       html += `<div class="prop-section">
         <div class="prop-section-title"><span>引脚网络</span><span class="pill">${pins.length}</span></div>
-        <div class="pin-table">${pins.map((p) => {
+        <div class="pin-table">${pins.map((p, i) => {
           const pad = state.pads[padKey(p.x, p.y)];
+          const tag = c.basePins[i].label;
           return `<div class="pin-row">
-            <span class="pin-no">${p.num != null ? esc(p.num) : ''}</span>
+            <span class="pin-no">${esc(p.num)}${tag ? ` ${esc(tag)}` : ''}</span>
             <input class="pin-net" list="netOptions" data-pin="${p.num}" type="text" maxlength="24" value="${esc(pad ? pad.net : '')}"
               placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
           </div>`;
@@ -569,53 +545,171 @@ function closeDrawers() {
   if (b2) b2.setAttribute('aria-expanded', 'false');
 }
 
-/* ------------------------------ 自定义元件 ------------------------------ */
+/* ------------------------------ 元件编辑器 ------------------------------
+   新建自定义元件、改元件库定义、改板上单个元件共用一个对话框 */
 
-function customPinsSorted() {
-  if (!customDraft) return [];
-  const keys = Array.from(customDraft.pins);
-  keys.sort((a, b) => {
-    const [ax, ay] = a.split(',').map(Number);
-    const [bx, by] = b.split(',').map(Number);
-    return ay - by || ax - bx;
-  });
-  return keys.map((k, i) => {
-    const [dx, dy] = k.split(',').map(Number);
-    return { dx, dy, num: i + 1 };
-  });
+let editor = null;   // { mode:'new'|'lib'|'inst', id, uid, kind, occupy, w, h, pins: Map('dx,dy' → { num, label }) }
+
+/** 能用一个数字直接生成引脚的类型 */
+const QUICK_PINS = {
+  header: { label: '针数（2–50）', get: (e) => e.w, set: (e, n) => { e.w = n; e.h = 1; setEditorPins(linePins(n)); } },
+  header2: { label: '每排针数（2–50）', get: (e) => e.h, set: (e, n) => { e.w = 2; e.h = n; setEditorPins(pairPins(n)); } },
+  dip: { label: '每排针数（2–50）', get: (e) => e.w, set: (e, n) => { e.w = n; e.h = Math.max(2, e.h); setEditorPins(dipPins(n, e.h)); } }
+};
+
+function setEditorPins(pins) {
+  editor.pins = new Map(pins.map((p) => [padKey(p.dx, p.dy), { num: p.num, label: p.label }]));
 }
 
-function renderMiniGrid() {
-  if (!customDraft) return;
-  const { w, h } = customDraft;
-  const pins = new Map();
-  customPinsSorted().forEach((p) => pins.set(p.dx + ',' + p.dy, p.num));
+/** 新建时按从上到下、从左到右编号；修改时保留原编号，网络才能跟着引脚走 */
+function editorPins() {
+  const list = Array.from(editor.pins, ([k, p]) => {
+    const { x, y } = parseKey(k);
+    return { dx: x, dy: y, num: p.num, ...(p.label ? { label: p.label } : {}) };
+  });
+  if (editor.mode !== 'new') return list.sort((a, b) => a.num - b.num);
+  return list.sort((a, b) => a.dy - b.dy || a.dx - b.dx).map((p, i) => ({ ...p, num: i + 1 }));
+}
+
+function renderMiniGrid(focusKey) {
+  const { w, h, occupy } = editor;
+  const pins = new Map(editorPins().map((p) => [padKey(p.dx, p.dy), p]));
   els.miniGrid.style.setProperty('--w', String(w));
   const cells = [];
-  for (let y = 0; y < h; y++) {
+  for (let y = 0; y < h && !occupy; y++) {
     for (let x = 0; x < w; x++) {
-      const k = x + ',' + y;
-      const num = pins.get(k);
-      cells.push(`<button class="mini-cell" type="button" data-cell="${k}" aria-pressed="${num != null}" aria-label="第 ${x + 1} 列第 ${y + 1} 行${num != null ? '，引脚 ' + num : ''}">${num != null ? num : ''}</button>`);
+      const k = padKey(x, y), p = pins.get(k);
+      cells.push(`<button class="mini-cell" type="button" data-cell="${k}" aria-pressed="${!!p}" aria-label="第 ${x + 1} 列第 ${y + 1} 行${p ? '，引脚 ' + p.num : ''}">${p ? p.num : ''}</button>`);
     }
   }
   els.miniGrid.innerHTML = cells.join('');
   document.getElementById('cPinCount').textContent = `${pins.size} 脚`;
+  document.getElementById('cW').value = String(w);
+  document.getElementById('cH').value = String(h);
+  const quick = QUICK_PINS[editor.kind];
+  if (quick) document.getElementById('cQuick').value = String(quick.get(editor));
+  setEditorError('');
+  const cell = focusKey && els.miniGrid.querySelector(`[data-cell="${focusKey}"]`);
+  if (cell) cell.focus();
 }
 
-function openCustomDialog() {
-  customDraft = { name: '', w: 4, h: 4, pins: new Set() };
-  document.getElementById('cName').value = '';
-  document.getElementById('cW').value = '4';
-  document.getElementById('cH').value = '4';
+function setEditorError(msg) {
+  const el = document.getElementById('cError');
+  el.hidden = !msg;
+  el.textContent = msg;
+  if (msg) el.scrollIntoView({ block: 'nearest' });
+}
+
+/** target：省略 = 新建；{ id } = 元件库定义；{ uid } = 板上元件 */
+function openEditor(target = {}) {
+  const inst = target.uid ? state.components.find((c) => c.uid === target.uid) : null;
+  const id = inst ? inst.libId : target.id;
+  const def = inst ? { name: inst.name, kind: inst.kind, w: inst.baseW, h: inst.baseH, pins: inst.basePins }
+    : id ? getDef(id) : { name: '', kind: 'custom', w: 4, h: 4, pins: [] };
+  if (!def) return;
+  const mode = inst ? 'inst' : id ? 'lib' : 'new';
+  editor = { mode, id, uid: inst ? inst.uid : '', kind: def.kind, occupy: !!(inst && inst.occupy), w: def.w, h: def.h, pins: new Map() };
+  setEditorPins(def.pins);
+
+  const byId = (x) => document.getElementById(x);
+  const same = state.components.filter((c) => c.libId === id && !c.occupy).length;
+  byId('customTitle').textContent = mode === 'new' ? '自定义元件' : '编辑元件';
+  byId('customSub').textContent = mode === 'new' ? '设定占位尺寸，再点格子放引脚'
+    : inst ? `只改板上的 ${compLabel(inst)}，已填的网络按引脚编号保留`
+      : same ? `会同步更新板上 ${same} 个同款，已填的网络按引脚编号保留` : '改完后，之后放置的都用新规格';
+  byId('cName').value = def.name;
+  const quick = QUICK_PINS[def.kind];
+  byId('cQuickField').hidden = !quick;
+  if (quick) byId('cQuickLabel').textContent = quick.label;
+  byId('cPinField').hidden = editor.occupy;
+  byId('cPinHint').textContent = mode === 'new'
+    ? '点亮的格子就是引脚，编号按从上到下、从左到右自动生成。'
+    : '点格子增减引脚。保留的引脚编号不变，新引脚用最小的空号；按未旋转的方向显示。';
+  byId('cAllField').hidden = !inst || editor.occupy || (same < 2 && !LIB_BY_ID[id]);
+  byId('cAll').checked = false;
+  byId('btnCustomDefault').hidden = !LIB_BY_ID[id];
+  byId('btnCustomCreate').textContent = mode === 'new' ? '创建并放置' : '保存修改';
   renderMiniGrid();
   if (!els.customDlg.open) els.customDlg.showModal();
-  setTimeout(() => document.getElementById('cName').focus(), 60);
+  byId(isCoarse() ? 'btnCustomClose' : 'cName').focus(); // 触屏不主动弹键盘
 }
 
-function closeCustomDialog() {
+function closeEditor() {
   if (els.customDlg.open) els.customDlg.close();
-  customDraft = null;
+  editor = null;
+}
+
+function resizeEditor(w, h) {
+  const { w: oldW, h: oldH, kind, mode } = editor;
+  w = clamp(parseInt(w, 10) || 1, 1, 50);
+  h = clamp(parseInt(h, 10) || 1, 1, 50);
+  if (w === oldW && h === oldH) { renderMiniGrid(); return; }
+  if (kind === 'dip') {
+    h = Math.max(2, h);
+    Object.assign(editor, { w, h });
+    setEditorPins(dipPins(w, h));
+  } else if (kind === 'header' && w !== oldW) {
+    Object.assign(editor, { w, h });
+    setEditorPins(linePins(w));
+  } else {
+    // 贴着右边 / 下边的引脚跟着边走（电阻拉长后两脚仍在两端）；挤到一起或出界的去掉
+    const stick = mode !== 'new';
+    const next = new Map();
+    const move = (v, old, now) => (stick && old > 1 && v === old - 1 ? now - 1 : v);
+    const items = Array.from(editor.pins, ([k, p]) => {
+      const { x, y } = parseKey(k);
+      const nx = move(x, oldW, w), ny = move(y, oldH, h);
+      return { p, nx, ny, moved: nx !== x || ny !== y };
+    });
+    items.sort((a, b) => a.moved - b.moved).forEach(({ p, nx, ny }) => {
+      const k = padKey(nx, ny);
+      if (nx < w && ny < h && !next.has(k)) next.set(k, p);
+    });
+    Object.assign(editor, { w, h, pins: next });
+  }
+  renderMiniGrid();
+}
+
+function toggleEditorPin(k) {
+  if (editor.pins.has(k)) editor.pins.delete(k);
+  else editor.pins.set(k, { num: freeNum(new Set(Array.from(editor.pins.values(), (p) => p.num))) });
+  renderMiniGrid(k);
+}
+
+function submitEditor() {
+  if (!editor) return;
+  const { mode, id, uid: target, occupy, w, h } = editor;
+  const pins = editorPins();
+  if (!pins.length && !occupy) {
+    setEditorError('至少保留 1 个引脚');
+    return;
+  }
+  const name = document.getElementById('cName').value.trim().slice(0, 24) || '自定义元件';
+  const def = { name, w, h, pins };
+  if (mode === 'new') {
+    pushUndo();
+    const created = { id: uid('def'), ...def };
+    state.customDefs.push(created);
+    scheduleSave();
+    closeEditor();
+    startPlacing(getDef(created.id));
+    toast(`自定义元件「${name}」已加入元件库`, 'ok');
+    return;
+  }
+  const err = applyDefEdit({ id, uid: target, all: document.getElementById('cAll').checked, def });
+  if (err) setEditorError(err);
+  else closeEditor();
+}
+
+/** 一键还原内置元件：填回出厂规格并直接保存，放不下时留在编辑器里提示 */
+function restoreDefault() {
+  const base = editor && LIB_BY_ID[editor.id];
+  if (!base) return;
+  Object.assign(editor, { w: base.w, h: base.h });
+  setEditorPins(base.pins);
+  document.getElementById('cName').value = base.name;
+  renderMiniGrid();
+  submitEditor();
 }
 
 /* ------------------------------ 指针交互 ------------------------------ */
@@ -1057,19 +1151,7 @@ function syncRailUI() {
   }
   if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
 
-  const scText = document.getElementById('solderColorText');
-  const scDot = document.getElementById('solderColorDot');
-  const scBtn = document.getElementById('btnSolderColor');
-  if (scText) scText.textContent = state.solderColor === 'copper' ? '铜色' : '按网络';
-  if (scDot) {
-    scDot.style.background = state.solderColor === 'copper'
-      ? '#b06a2b'
-      : 'linear-gradient(135deg,#2563eb,#16a34a,#d97706)';
-  }
-  if (scBtn) {
-    scBtn.setAttribute('aria-pressed', String(state.solderColor !== 'copper'));
-    scBtn.classList.toggle('is-on', state.solderColor !== 'copper');
-  }
+  $$('[data-solder]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solder === state.solderColor)));
 
   const zt = document.getElementById('railZoomText');
   if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
@@ -1253,7 +1335,17 @@ function bindEvents() {
   });
 
   // 元件库
+  document.getElementById('libNav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-group]');
+    const sec = b && $$('.lib-group', els.libList).find((x) => x.dataset.group === b.dataset.group);
+    if (sec) sec.scrollIntoView({ block: 'start' });
+  });
   els.libList.addEventListener('click', (e) => {
+    const edit = e.target.closest('[data-edit-def]');
+    if (edit) {
+      openEditor({ id: edit.dataset.editDef });
+      return;
+    }
     const del = e.target.closest('[data-del-def]');
     if (del) {
       e.stopPropagation();
@@ -1271,20 +1363,15 @@ function bindEvents() {
     }
     const libBtn = e.target.closest('[data-lib]');
     if (libBtn) {
-      const def = LIB_BY_ID[libBtn.dataset.lib];
+      const def = getDef(libBtn.dataset.lib);
       if (def) startPlacing(def);
-      return;
-    }
-    const defBtn = e.target.closest('[data-def]');
-    if (defBtn) {
-      const def = state.customDefs.find((d) => d.id === defBtn.dataset.def);
-      if (def) startPlacing({ ...def, kind: 'custom', prefix: 'U' });
     }
   });
 
-  document.getElementById('btnCustom').addEventListener('click', openCustomDialog);
-  document.getElementById('btnCustomClose').addEventListener('click', closeCustomDialog);
-  document.getElementById('btnCustomCancel').addEventListener('click', closeCustomDialog);
+  document.getElementById('btnCustom').addEventListener('click', () => openEditor());
+  document.getElementById('btnCustomClose').addEventListener('click', closeEditor);
+  document.getElementById('btnCustomCancel').addEventListener('click', closeEditor);
+  document.getElementById('btnCustomDefault').addEventListener('click', restoreDefault);
   document.getElementById('confirmDlg').addEventListener('click', (e) => {
     if (e.target === document.getElementById('confirmDlg')) closeConfirm();
   });
@@ -1295,59 +1382,21 @@ function bindEvents() {
     if (cb) cb();
   });
 
-  // 自定义元件表单
+  // 元件编辑器
   document.getElementById('customForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!customDraft) return;
-    const name = (document.getElementById('cName').value || '').trim() || '自定义元件';
-    const pins = customPinsSorted();
-    if (!pins.length) {
-      toast('至少点一个格子放引脚', 'error');
-      return;
-    }
-    const def = {
-      id: uid('def'),
-      name: name.slice(0, 24),
-      w: customDraft.w,
-      h: customDraft.h,
-      pins
-    };
-    pushUndo();
-    state.customDefs.push(def);
-    renderLibrary();
-    scheduleSave();
-    closeCustomDialog();
-    startPlacing({ ...def, kind: 'custom', prefix: 'U' });
-    toast(`自定义元件「${def.name}」已加入元件库`, 'ok');
+    submitEditor();
   });
-
-  document.getElementById('cW').addEventListener('change', (e) => {
-    if (!customDraft) return;
-    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
-    e.target.value = String(customDraft.w);
-    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
-      const [x, y] = k.split(',').map(Number);
-      return x < customDraft.w && y < customDraft.h;
-    }));
-    renderMiniGrid();
-  });
-  document.getElementById('cH').addEventListener('change', (e) => {
-    if (!customDraft) return;
-    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
-    e.target.value = String(customDraft.h);
-    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
-      const [x, y] = k.split(',').map(Number);
-      return x < customDraft.w && y < customDraft.h;
-    }));
+  document.getElementById('cW').addEventListener('change', (e) => { if (editor) resizeEditor(e.target.value, editor.h); });
+  document.getElementById('cH').addEventListener('change', (e) => { if (editor) resizeEditor(editor.w, e.target.value); });
+  document.getElementById('cQuick').addEventListener('change', (e) => {
+    if (!editor || !QUICK_PINS[editor.kind]) return;
+    QUICK_PINS[editor.kind].set(editor, clamp(parseInt(e.target.value, 10) || 2, 2, 50));
     renderMiniGrid();
   });
   els.miniGrid.addEventListener('click', (e) => {
     const cell = e.target.closest('[data-cell]');
-    if (!cell || !customDraft) return;
-    const k = cell.dataset.cell;
-    if (customDraft.pins.has(k)) customDraft.pins.delete(k);
-    else customDraft.pins.add(k);
-    renderMiniGrid();
+    if (cell && editor) toggleEditorPin(cell.dataset.cell);
   });
 
   // 上下文工具条（事件委托）
@@ -1391,7 +1440,7 @@ function bindEvents() {
     if (!act) return;
     if (act.dataset.act === 'delete') deleteSelection();
     if (act.dataset.act === 'rotate') rotateSelected();
-    if (act.dataset.act === 'demo') loadDemo();
+    if (act.dataset.act === 'edit' && selection) openEditor({ uid: selection.uid });
   });
   els.inspector.addEventListener('change', (e) => {
     const el = e.target;
@@ -1405,12 +1454,6 @@ function bindEvents() {
       renderInspector();
       renderLibrary();
       scheduleSave();
-      return;
-    }
-    if (el.dataset.field === 'headerCount') {
-      if (!selection || selection.type !== 'component') return;
-      const c = state.components.find((x) => x.uid === selection.uid);
-      if (c) resizeHeader(c, el.value);
       return;
     }
     if (el.dataset.field === 'traceNet') {
@@ -1508,7 +1551,6 @@ function bindEvents() {
   document.getElementById('btnExportJson').addEventListener('click', exportJSON);
   document.getElementById('btnImportJson').addEventListener('click', () => els.jsonFile.click());
   document.getElementById('btnExportPng').addEventListener('click', exportPNG);
-  document.getElementById('btnDemo').addEventListener('click', loadDemo);
   document.getElementById('btnClear').addEventListener('click', clearBoard);
   document.getElementById('btnReset').addEventListener('click', resetAll);
   els.jsonFile.addEventListener('change', (e) => {
@@ -1527,7 +1569,12 @@ function bindEvents() {
     toast('背面视图：显示焊锡走线');
   });
 
-  document.getElementById('btnSolderColor').addEventListener('click', toggleSolderColor);
+  document.getElementById('solderSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-solder]');
+    if (!b) return;
+    setSolderColor(b.dataset.solder);
+    toast(SOLDER_TIPS[state.solderColor]);
+  });
 
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
@@ -1577,7 +1624,6 @@ function bindEvents() {
     try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
     updateCoach();
   });
-  document.getElementById('btnCoachDemo').addEventListener('click', loadDemo);
 
   // 抽屉
   document.getElementById('btnOpenLib').addEventListener('click', (e) => openDrawer(els.panelLeft, e.currentTarget));
@@ -1734,7 +1780,7 @@ function bindEvents() {
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) {
         if (dlg === els.confirmDlg) closeConfirm();
-        else closeCustomDialog();
+        else closeEditor();
       }
     });
   });
@@ -1763,7 +1809,7 @@ function onKeyDown(e) {
   if (dialogOpen) {
     if (e.key === 'Escape') {
       if (els.confirmDlg.open) closeConfirm();
-      else if (els.customDlg.open) closeCustomDialog();
+      else if (els.customDlg.open) closeEditor();
     }
     return;
   }

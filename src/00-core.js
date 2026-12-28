@@ -34,43 +34,56 @@ function py(y) { return MY + (y + 0.5) * PITCH; }
 function gridW() { return MX * 2 + state.cols * PITCH; }
 function gridH() { return MY * 2 + state.rows * PITCH; }
 
-/* ------------------------------ 网络配色（唯一取色出口） ------------------------------
-   分类色板：[色相, 明度, 文字明度]。前 12 个是间隔 30° 的主色环，顺序上先拉开常见的 7 网以内；
-   后 12 个是错开 15° 的第二环，明度与相邻主色至少差 12%。起点取 12°，避开铜色（约 28°）。
-   明度按木色板面 ≥ 3:1、文字 ≥ 4.5:1 选取；超过 24 个网络才会重复。 */
-const NET_SAT = 68;
+/* ------------------------------ 走线配色（唯一取色出口） ------------------------------
+   固定调色板：[色相, 饱和度, 明度, 文字明度]。前 8 个彼此差别最大，先用完再用后面的。
+   任意两色的色相差 ≥ 26° 或明度差 ≥ 12%；文字明度保证写在板面上 ≥ 4.5:1。 */
 const NET_PALETTE = [
-  [222, 50, 50], [12, 46, 42], [132, 34, 27], [282, 48, 48], [192, 36, 31], [312, 44, 42],
-  [72, 32, 25], [342, 44, 44], [162, 33, 27], [252, 52, 52], [102, 33, 27], [42, 38, 30],
-  [27, 26, 26], [207, 24, 24], [117, 48, 27], [327, 30, 30], [57, 50, 25], [267, 34, 34],
-  [177, 50, 26], [357, 30, 30], [87, 47, 26], [237, 35, 35], [147, 48, 27], [297, 30, 30]
+  [222, 82, 52, 50], [358, 78, 50, 43], [136, 75, 33, 25], [285, 66, 52, 46],
+  [26, 95, 48, 32], [190, 95, 33, 25], [322, 78, 48, 41], [75, 80, 31, 23],
+  [258, 72, 62, 56], [48, 95, 36, 24], [345, 85, 62, 41], [163, 95, 28, 22],
+  [206, 85, 66, 33], [240, 60, 38, 38], [100, 60, 45, 26], [300, 70, 72, 38]
 ];
-let netSlots = new Map();
+const MAIN_COLORS = 8;
+let netSlots = new Map();     // 网络名 → 色板项
+let looseSlots = new Map();   // 没有网络的焊锡线 uid → 色板项
 
-/** 只由「排序后的当前网络名集合」决定分配，所以刷新、导入后颜色不变，也不用写进存档 */
+/** 网络按名字挑固定位置，被占用才顺延；没网络的线按先后顺序用剩下的颜色。
+    只由当前布局决定，刷新、导入后不变，不用写进存档 */
 function refreshNetColors() {
   const names = new Set();
   Object.values(state.pads).forEach((p) => { if (p.net) names.add(p.net); });
   state.traces.forEach((t) => { if (t.net) names.add(t.net); });
-  netSlots = new Map(Array.from(names).sort().map((n, i) => [n, NET_PALETTE[i % NET_PALETTE.length]]));
+  const used = new Set();
+  const total = NET_PALETTE.length;
+  netSlots = new Map(Array.from(names).sort().map((name) => {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    let slot = h % MAIN_COLORS;
+    if (used.size < total) {
+      const range = used.size < MAIN_COLORS ? MAIN_COLORS : total;
+      while (used.has(slot)) slot = (slot + 1) % range;
+    }
+    used.add(slot);
+    return [name, NET_PALETTE[slot]];
+  }));
+  const free = NET_PALETTE.filter((c, i) => !used.has(i));
+  const pool = free.length ? free : NET_PALETTE;
+  looseSlots = new Map(state.traces.filter((t) => t.kind === 'solder' && !t.net)
+    .map((t, i) => [t.uid, pool[i % pool.length]]));
 }
 function netSlot(net) {
   if (!netSlots.has(net)) refreshNetColors();
   return netSlots.get(net) || NET_PALETTE[0];
 }
-const hsl = (h, l, s = NET_SAT) => `hsl(${h} ${s}% ${l}%)`;
-function netColor(net) {
-  const [h, l] = netSlot(net);
-  return hsl(h, l);
-}
-function netColorDark(net) {
-  const [h, l] = netSlot(net);
-  return hsl(h, Math.round(l * 0.55), 55);
-}
+const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+const slotColor = ([h, s, l]) => hsl(h, s, l);
+const slotDark = ([h, s, l]) => hsl(h, Math.min(s, 70), Math.round(l * 0.55));
+const netColor = (net) => slotColor(netSlot(net));
+const netColorDark = (net) => slotDark(netSlot(net));
 /** 直接写在板面上的网络名文字用，保证小字对比度 */
 function netColorText(net) {
-  const [h, , t] = netSlot(net);
-  return hsl(h, t);
+  const [h, s, , t] = netSlot(net);
+  return hsl(h, s, t);
 }
 
 /* ------------------------------ 元件库定义 ------------------------------ */
@@ -94,74 +107,64 @@ const LIB = [];
 
 function addLib(o) { LIB.push(o); return o; }
 
-addLib({
-  id: 'twopin', group: '基础', name: '两脚元件', kind: 'twopin', prefix: 'E',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
-  spec: '2 格 · 2 脚', note: '通用两脚元件，脚距 1 格'
-});
-addLib({
-  id: 'resistor', group: '基础', name: '电阻', kind: 'resistor', prefix: 'R',
-  w: 6, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 5, dy: 0, num: 2 }],
-  spec: '6 格 · 2 脚', note: '左右各占 2 格，中间跨空 2 格'
-});
-addLib({
-  id: 'crystal', group: '基础', name: '晶振', kind: 'crystal', prefix: 'X',
-  w: 3, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 }],
-  spec: '3 格 · 2 脚', note: '两脚之间空 1 格'
-});
-addLib({
-  id: 'led', group: '基础', name: 'LED', kind: 'led', prefix: 'D',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1, label: 'A' }, { dx: 1, dy: 0, num: 2, label: 'K' }],
-  spec: '2 格 · 2 脚', note: '长脚为正极（A），短脚负极（K）'
-});
-addLib({
-  id: 'cap', group: '基础', name: '电容', kind: 'cap', prefix: 'C',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
-  spec: '2 格 · 2 脚', note: '陶瓷 / 薄膜电容，2.54mm 脚距'
-});
-addLib({
-  id: 'tact', group: '基础', name: '轻触按键', kind: 'tact', prefix: 'SW',
-  w: 3, h: 3,
-  pins: [
-    { dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 },
-    { dx: 0, dy: 2, num: 3 }, { dx: 2, dy: 2, num: 4 }
-  ],
-  spec: '3×3 格 · 4 脚', note: '6×6 轻触键，四角引脚（按网格折算）'
-});
-addLib({
-  id: 'header4', group: '基础', name: '排针', kind: 'header', prefix: 'J',
-  w: 4, h: 1, pins: [0, 1, 2, 3].map((i) => ({ dx: i, dy: 0, num: i + 1 })),
-  spec: '1×4 格 · 4 脚', note: '单排针，放置后可在属性里改针数'
-});
+/** 单排引脚：从 (x0, y) 起每隔 step 一脚 */
+function linePins(n, y = 0, labels = [], step = 1, x0 = 0) {
+  return Array.from({ length: n }, (_, i) => ({ dx: x0 + i * step, dy: y, num: i + 1, ...(labels[i] ? { label: labels[i] } : {}) }));
+}
+/** 双排针：每行 2 脚，自左向右、自上而下编号 */
+function pairPins(rows) {
+  return Array.from({ length: rows * 2 }, (_, i) => ({ dx: i % 2, dy: i >> 1, num: i + 1 }));
+}
+const lib = (group, id, name, kind, prefix, w, h, pins, note) => addLib({ id, group, name, kind, prefix, w, h, pins, note });
+
+lib('基础', 'resistor', '电阻', 'resistor', 'R', 5, 1, linePins(2, 0, [], 4), '1/4W 色环电阻卧装，脚距约 10mm');
+lib('基础', 'cap', '无极性电容', 'cap', 'C', 2, 1, linePins(2), '瓷片 / 薄膜电容，2.54mm 脚距');
+lib('基础', 'ecap', '电解电容', 'ecap', 'C', 2, 1, linePins(2, 0, ['+', '−']), '长脚为正极，色带一侧为负极');
+lib('基础', 'crystal', '晶振', 'crystal', 'X', 3, 1, linePins(2, 0, [], 2), '两脚之间空 1 格（HC-49S）');
+lib('基础', 'trimmer', '微调电位器', 'trimmer', 'RP', 3, 2, linePins(3, 1), '3296 蓝白款，2 脚为滑动端');
+lib('基础', 'pot', '旋转电位器', 'pot', 'RP', 3, 3, linePins(3, 2), '底部一排 3 脚，2 脚为滑动端');
+lib('基础', 'tact', '轻触按键', 'tact', 'SW', 3, 3, [[0, 0], [2, 0], [0, 2], [2, 2]].map(([dx, dy], i) => ({ dx, dy, num: i + 1 })), '6×6 轻触键，四角引脚（按网格折算）');
+lib('基础', 'buzzer', '有源蜂鸣器', 'buzzer', 'BZ', 2, 1, linePins(2, 0, ['+', '−']), '外壳比占格大，周围请留空');
+lib('基础', 'twopin', '两脚元件', 'twopin', 'E', 2, 1, linePins(2), '通用两脚元件，脚距 1 格');
+
+lib('半导体', 'diode', '二极管', 'diode', 'D', 4, 1, linePins(2, 0, ['A', 'K'], 3), '1N4148、1N4007 等，色环端为 K');
+lib('半导体', 'led', 'LED', 'led', 'D', 2, 1, linePins(2, 0, ['A', 'K']), '5mm / 3mm 圆头通用，长脚为正极 A');
+lib('半导体', 'led2', '双色 LED', 'led2', 'D', 3, 1, linePins(3, 0, ['R', 'COM', 'G']), '共阴 / 共阳通用，中间为公共端');
+lib('半导体', 'ledrgb', 'RGB LED', 'ledrgb', 'D', 4, 1, linePins(4, 0, ['R', 'COM', 'G', 'B']), '4 脚，常见为共阴，最长脚为公共端');
+lib('半导体', 'to92', '三极管（TO-92）', 'to92', 'Q', 3, 1, linePins(3, 0, ['E', 'B', 'C']), 'S8050、S8550、S9013、2N3904 等；2N2222 等请核对脚序');
+lib('半导体', 'to220', '功率管 / 稳压管（TO-220）', 'to220', 'Q', 3, 3, linePins(3, 2, ['G', 'D', 'S']), 'IRF540 为 G/D/S；7805 对应 IN/GND/OUT；三极管为 B/C/E');
 
 [
-  [8, 4, false], [16, 8, false], [20, 10, false], [40, 20, true]
-].forEach(([n, per, wide]) => {
-  addLib({
-    id: 'dip' + n, group: '芯片', name: `DIP-${n} 芯片`, kind: 'dip', prefix: 'U',
-    w: per, h: wide ? 7 : 4, pins: dipPins(per, wide ? 7 : 4),
-    spec: `${per}×${wide ? 7 : 4} 格 · ${n} 脚`,
-    note: wide ? '宽体 0.6″：两边各 20 脚，两排相距 6 格' : `窄体 0.3″：每排 ${per} 脚，两排相距 3 格`
-  });
+  [4, 'PC817 等光耦'], [6, '4N25、4N35 等光耦'], [8, 'NE555、LM358 等'], [14, '74HC00、LM324 等'],
+  [16, '74HC595、CD4017 等'], [18, 'ULN2803、PIC16F84 等'], [20, 'ATtiny2313、74HC245 等'],
+  [28, '窄体：ATmega8 / 328P、STC15 等单片机'], [40, '宽体：51 / STC89C52、ATmega16 等单片机']
+].forEach(([n, use]) => {
+  const h = n === 40 ? 7 : 4;
+  lib('芯片', 'dip' + n, `DIP-${n} 芯片`, 'dip', 'U', n / 2, h, dipPins(n / 2, h), use);
 });
 
-addLib({
-  id: 'seg10', group: '显示', name: '数码管（10 脚）', kind: 'seg', prefix: 'DP',
-  w: 5, h: 6, pins: rowPins(5, 5, 6, true),
-  spec: '5×6 格 · 10 脚', note: '上下各 5 脚，单位数码管'
-});
-addLib({
-  id: 'matrix16', group: '显示', name: '点阵（16 脚）', kind: 'matrix', prefix: 'MX',
-  w: 8, h: 8, pins: rowPins(8, 8, 8, true),
-  spec: '8×8 格 · 16 脚', note: '8×8 点阵，上下各 8 脚'
-});
-addLib({
-  id: 'matrix20', group: '显示', name: '点阵（20 脚）', kind: 'matrix', prefix: 'MX',
-  w: 10, h: 8, pins: rowPins(10, 10, 8, true),
-  spec: '10×8 格 · 20 脚', note: '上下各 10 脚的点阵'
-});
+lib('显示', 'seg10', '数码管（10 脚）', 'seg', 'DP', 5, 6, rowPins(5, 5, 6, true), '上下各 5 脚，单位数码管');
+lib('显示', 'matrix16', '点阵（16 脚）', 'matrix', 'MX', 8, 8, rowPins(8, 8, 8, true), '8×8 点阵，上下各 8 脚');
+lib('显示', 'matrix20', '点阵（20 脚）', 'matrix', 'MX', 10, 8, rowPins(10, 10, 8, true), '上下各 10 脚的点阵');
+
+lib('接插件', 'header4', '排针', 'header', 'J', 4, 1, linePins(4), '单排，编辑里可直接填针数');
+lib('接插件', 'header2x4', '双排针', 'header2', 'J', 2, 4, pairPins(4), '2 列 × 4 行，行距 1 格');
+lib('接插件', 'dipsw4', '拨码开关（4 位）', 'dipsw', 'SW', 4, 4, dipPins(4, 4), '上下各 4 脚，上下相对的为一组');
+lib('接插件', 'term2', '接线端子 2P', 'term', 'J', 3, 2, linePins(2, 1, [], 2), '脚距 2 格 ≈ 5.08mm');
 
 const LIB_BY_ID = Object.fromEntries(LIB.map((d) => [d.id, d]));
+
+/** 元件的当前定义：内置元件叠加用户修改，自定义元件直接取 customDefs */
+function getDef(id) {
+  const base = LIB_BY_ID[id];
+  if (base) return state.libOverrides[id] ? { ...base, ...state.libOverrides[id] } : base;
+  const d = state.customDefs.find((x) => x.id === id);
+  return d ? { ...d, kind: 'custom', prefix: 'U' } : null;
+}
+function specText(d) {
+  const gap = d.kind === 'resistor' && d.h === 1 && d.pins.length === 2 ? Math.abs(d.pins[1].dx - d.pins[0].dx) - 1 : 0;
+  return `${d.h === 1 ? d.w : d.w + '×' + d.h} 格 · ${d.pins.length} 脚${gap > 0 ? ` · 中间空 ${gap} 格` : ''}`;
+}
 
 /* ------------------------------ 状态 ------------------------------ */
 
@@ -174,11 +177,12 @@ function freshState(cols = 30, rows = 20) {
     traces: [],
     pads: {},
     customDefs: [],
+    libOverrides: {},   // 用户改过的内置元件：{ 元件 id: { name, w, h, pins } }
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
     sideBg: true,       // 侧板是否叠加底板图
     viewMode: 'front',  // front = 正面俯视接线图 / back = 背面焊锡走线
-    solderColor: 'net'  // net = 焊锡线按网络分色 / copper = 统一铜色
+    solderColor: 'multi' // multi = 多彩 / net = 只给有网络的线分色 / copper = 统一铜色
   };
 }
 
@@ -246,8 +250,43 @@ function normNet(v) {
   return String(v == null ? '' : v).trim().slice(0, 24);
 }
 
+/** 引脚表规范化：去重、裁到范围内，没有编号的补上最小可用编号 */
+function normalizePins(list, w, h) {
+  const seen = new Set(), nums = new Set();
+  const pins = (Array.isArray(list) ? list : [])
+    .filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy))
+    .map((p) => ({ dx: p.dx | 0, dy: p.dy | 0, num: p.num | 0, label: p.label == null ? undefined : String(p.label).slice(0, 6) }))
+    .filter((p) => {
+      const k = padKey(p.dx, p.dy);
+      if (p.dx < 0 || p.dy < 0 || p.dx >= w || p.dy >= h || seen.has(k)) return false;
+      seen.add(k);
+      if (p.num < 1 || nums.has(p.num)) p.num = 0;
+      else nums.add(p.num);
+      return true;
+    });
+  pins.forEach((p) => {
+    if (p.num) return;
+    p.num = freeNum(nums);
+    nums.add(p.num);
+  });
+  return pins;
+}
+function freeNum(nums) {
+  let n = 1;
+  while (nums.has(n)) n++;
+  return n;
+}
+function normalizeDef(d) {
+  if (!d || typeof d !== 'object') return null;
+  const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
+  const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
+  return { name: String(d.name || '自定义元件').slice(0, 24), w, h, pins: normalizePins(d.pins, w, h) };
+}
+
 function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  // 没有 libOverrides 字段的是旧版存档，需要做规格迁移
+  const legacy = !raw.libOverrides || typeof raw.libOverrides !== 'object';
   const cols = clamp(parseInt(raw.cols, 10) || 30, MIN_COLS, MAX_COLS);
   const rows = clamp(parseInt(raw.rows, 10) || 20, MIN_ROWS, MAX_ROWS);
   const out = freshState(cols, rows);
@@ -256,19 +295,19 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
-  out.solderColor = raw.solderColor === 'copper' ? 'copper' : 'net';
+  // 旧版只有「按网络 / 铜色」两档，'net' 是当时的默认值，按新的默认「多彩」处理
+  out.solderColor = raw.solderColor === 'copper' || (raw.solderColor === 'net' && !legacy) ? raw.solderColor : 'multi';
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
-      if (!d || typeof d !== 'object') return null;
-      const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
-      const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
-      const pins = Array.isArray(d.pins) ? d.pins.filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy) && p.dx >= 0 && p.dx < w && p.dy >= 0 && p.dy < h).map((p) => ({ dx: p.dx | 0, dy: p.dy | 0 })) : [];
-      return {
-        id: String(d.id || uid('def')),
-        name: String(d.name || '自定义元件').slice(0, 24),
-        w, h, pins
-      };
+      const def = normalizeDef(d);
+      return def && { id: String(d.id || uid('def')), ...def };
     }).filter(Boolean);
+  }
+  if (!legacy) {
+    LIB.forEach(({ id }) => {
+      const def = Object.prototype.hasOwnProperty.call(raw.libOverrides, id) ? normalizeDef(raw.libOverrides[id]) : null;
+      if (def && def.pins.length) out.libOverrides[id] = def;
+    });
   }
 
   if (Array.isArray(raw.components)) {
@@ -278,9 +317,7 @@ function normalizeState(raw) {
       const baseH = parseInt(c.baseH, 10);
       if (!Number.isFinite(baseW) || !Number.isFinite(baseH) || baseW < 1 || baseH < 1) return null;
       if (!Array.isArray(c.basePins)) return null;
-      const basePins = c.basePins
-        .filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy))
-        .map((p) => ({ dx: p.dx | 0, dy: p.dy | 0, num: p.num | 0 || undefined, label: p.label }));
+      const basePins = normalizePins(c.basePins, baseW, baseH);
       const comp = {
         uid: String(c.uid || uid('c')),
         name: String(c.name || '元件').slice(0, 24),
@@ -343,8 +380,17 @@ function normalizeState(raw) {
     ? raw.viewMode
     : (out.traces.length ? 'back' : 'front');
 
-  // 旧存档的 DIP 还是旧编号方向：按引脚号把引脚和焊盘一起迁到新位置
-  migrateLegacyDipPins(out);
+  // 旧版自定义元件刷新后会丢引脚编号，按位置把焊盘重新对上
+  out.components.forEach((c) => compAbsPins(c).forEach((p) => {
+    const pad = out.pads[padKey(p.x, p.y)];
+    if (pad && pad.owner === c.uid && pad.pin == null) pad.pin = p.num;
+  }));
+
+  if (legacy) {
+    // 旧存档的 DIP 还是旧编号方向：按引脚号把引脚和焊盘一起迁到新位置
+    migrateLegacyDipPins(out);
+    migrateLegacyResistors(out);
+  }
 
   return out;
 }
@@ -379,6 +425,37 @@ function migrateLegacyDipPins(st) {
       }
     });
     c.basePins = next;
+  });
+}
+
+/** 旧版电阻占 6 格，新规格 5 格：2 脚内移一格，网络跟着走，接到旧孔位的走线补一段过去 */
+function migrateLegacyResistors(st) {
+  st.components.forEach((c) => {
+    if (c.kind !== 'resistor' || c.libId !== 'resistor' || c.baseW !== 6 || c.baseH !== 1) return;
+    const before = compAbsPins(c);
+    c.baseW = 5;
+    c.basePins = linePins(2, 0, [], 4);
+    const after = compAbsPins(c);
+    const moves = after.map((np) => {
+      const op = before.find((p) => p.num === np.num);
+      const key = op && padKey(op.x, op.y);
+      const pad = key && st.pads[key] && st.pads[key].owner === c.uid ? st.pads[key] : null;
+      return { op, np, key, net: pad ? pad.net : '', owned: !!pad };
+    });
+    moves.forEach((m) => { if (m.owned) delete st.pads[m.key]; });
+    moves.forEach(({ op, np, net }) => {
+      const k = padKey(np.x, np.y);
+      const there = st.pads[k];
+      st.pads[k] = { net: net || (there ? there.net : ''), source: 'pin', owner: c.uid, pin: np.num };
+      if (!op || (op.x === np.x && op.y === np.y)) return;
+      st.traces.forEach((t) => {
+        const at = (p) => p.x === op.x && p.y === op.y;
+        const to = { x: np.x, y: np.y };
+        if (at(t.pts[t.pts.length - 1])) t.pts = dedupePts([...t.pts, to]);
+        else if (at(t.pts[0])) t.pts = dedupePts([to, ...t.pts]);
+      });
+      st.traces = st.traces.filter((t) => t.pts.length > 1);
+    });
   });
 }
 

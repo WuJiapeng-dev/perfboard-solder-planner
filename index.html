@@ -18,16 +18,16 @@
     "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
 
-  --c-bg: #f2f5fa;
+  --c-bg: #e8ecf3;
   --c-surface: #ffffff;
-  --c-surface-2: #f7f9fc;
-  --c-surface-3: #eef2f8;
-  --c-ink: #101c2e;
+  --c-surface-2: #f6f8fb;
+  --c-surface-3: #eef2f7;
+  --c-ink: #0f1a2b;
   --c-ink-2: #334155;
   --c-ink-3: #46546a;
   --c-ink-4: #5f6f85;
-  --c-line: #e5eaf2;
-  --c-line-2: #cfd9e7;
+  --c-line: #e3e8f0;
+  --c-line-2: #cbd5e3;
 
   --c-primary: #2563eb;
   --c-primary-2: #1d4ed8;
@@ -55,7 +55,8 @@
   --r-lg: 14px;
   --r-xl: 18px;
 
-  --sh-1: 0 1px 2px rgba(16, 28, 46, 0.06);
+  --sh-1: 0 1px 2px rgba(16, 28, 46, 0.07);
+  --sh-card: 0 1px 2px rgba(16, 28, 46, 0.05), 0 6px 18px -12px rgba(16, 28, 46, 0.22);
   --sh-2: 0 2px 4px rgba(16, 28, 46, 0.04), 0 10px 24px -14px rgba(16, 28, 46, 0.28);
   --sh-3: 0 18px 48px -18px rgba(16, 28, 46, 0.38);
   --sh-focus: 0 0 0 3px rgba(37, 99, 235, 0.16);
@@ -63,7 +64,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   --dur: 160ms;
 
-  --header-h: 62px;
+  --header-h: 58px;
 }
 
 *,
@@ -159,9 +160,9 @@ svg {
   align-items: center;
   gap: 18px;
   min-height: var(--header-h);
-  padding: 9px 18px;
+  padding: 8px 18px;
   background: var(--c-surface);
-  border-bottom: 1px solid var(--c-line);
+  box-shadow: 0 1px 0 var(--c-line), 0 4px 14px -10px rgba(16, 28, 46, 0.25);
   z-index: 30;
 }
 
@@ -178,12 +179,9 @@ svg {
   flex: 0 0 38px;
   display: grid;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 10px;
   color: #fff;
-  background:
-    radial-gradient(120% 120% at 15% 0%, rgba(255, 255, 255, 0.3), transparent 55%),
-    linear-gradient(145deg, #3b82f6 0%, #1d4ed8 72%);
-  box-shadow: 0 4px 10px -3px rgba(37, 99, 235, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  background: linear-gradient(150deg, #3672f0, #1d4ed8);
 }
 .logo svg {
   width: 23px;
@@ -444,8 +442,16 @@ svg {
 .layout {
   flex: 1;
   display: grid;
-  grid-template-columns: 292px minmax(0, 1fr) 346px;
+  grid-template-columns: 296px minmax(0, 1fr) 320px;
+  gap: 8px;
+  padding: 8px;
   min-height: 0;
+}
+.panel,
+.stage {
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-card);
+  overflow: hidden;
 }
 
 .panel {
@@ -454,11 +460,7 @@ svg {
   min-height: 0;
   background: var(--c-surface);
 }
-.panel-left {
-  border-right: 1px solid var(--c-line);
-}
 .panel-right {
-  border-left: 1px solid var(--c-line);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -475,7 +477,7 @@ svg {
   border-bottom: 1px solid var(--c-line);
 }
 .panel-head h2 {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -506,142 +508,148 @@ svg {
   scrollbar-color: #cfd9e7 transparent;
 }
 
+.lib-nav {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line);
+}
+.lib-nav button {
+  flex: 1 0 auto;
+  height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--c-surface-3);
+  color: var(--c-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur);
+}
+.lib-nav button:hover {
+  background: var(--c-primary-soft);
+  color: var(--c-primary-2);
+}
+
 .lib-list {
-  padding: 4px 10px 8px;
+  position: relative;
+  padding: 0 10px 10px;
 }
-
-.lib-group + .lib-group {
-  margin-top: 6px;
-}
-
 .lib-group h3 {
   position: sticky;
   top: 0;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin: 0;
-  padding: 11px 6px 6px;
-  background: linear-gradient(#fff 72%, rgba(255, 255, 255, 0));
-  font-size: 11.5px;
+  justify-content: space-between;
+  margin: 0 -10px;
+  padding: 10px 14px 7px;
+  background: rgba(255, 255, 255, 0.96);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--c-ink-4);
-  text-transform: uppercase;
+  color: var(--c-ink-2);
 }
-.lib-group h3::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--c-line);
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
 }
-
 .lib-item {
   position: relative;
-}
-
-.lib-card {
-  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 9px;
-  border: 1px solid transparent;
+}
+.lib-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 5px 8px;
+  border: 1px solid var(--c-line);
   border-radius: 11px;
-  background: transparent;
+  background: #fff;
   text-align: left;
   cursor: pointer;
-  transition: background var(--dur), border-color var(--dur), box-shadow var(--dur),
-    transform var(--dur);
+  transition: border-color var(--dur), box-shadow var(--dur), background var(--dur);
 }
 .lib-card:hover {
-  background: var(--c-surface-2);
-  border-color: var(--c-line);
-  box-shadow: var(--sh-1);
-}
-.lib-card:active {
-  transform: scale(0.995);
+  border-color: var(--c-primary);
+  box-shadow: var(--sh-2);
 }
 .lib-card.is-active {
   background: var(--c-primary-soft);
-  border-color: var(--c-primary-line);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08) inset;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 1px var(--c-primary);
 }
-
 .lib-thumb {
-  flex: 0 0 54px;
-  width: 54px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: #f4efe3;
-  border: 1px solid #e6dcc7;
-  overflow: hidden;
+  height: 62px;
+  margin-bottom: 5px;
+  padding: 3px;
+  border-radius: 7px;
+  background: #f5eedd;
 }
 .lib-thumb svg {
   width: 100%;
   height: 100%;
 }
-
-.lib-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.lib-text strong {
-  font-size: 13.5px;
+.lib-card strong {
+  padding: 0 3px;
+  font-size: 12.5px;
   font-weight: 650;
   line-height: 1.35;
   color: var(--c-ink);
 }
-.lib-text em {
+.lib-card em {
+  padding: 0 3px;
   font-style: normal;
   font-size: 11px;
   font-weight: 600;
-  color: var(--c-copper-2);
-  font-family: var(--font-mono);
-  letter-spacing: 0.01em;
-}
-.lib-text small {
-  font-size: 11px;
   line-height: 1.45;
-  color: var(--c-ink-4);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--c-copper-2);
 }
-
-.lib-del {
+.lib-card small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 1px 3px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--c-ink-4);
+}
+.lib-act {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
+  top: 7px;
+  right: 7px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--c-ink-4);
+  border: 1px solid var(--c-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--c-ink-3);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--dur), background var(--dur), color var(--dur);
+  transition: border-color var(--dur), color var(--dur);
 }
-.lib-item:hover .lib-del,
-.lib-item:focus-within .lib-del {
-  opacity: 1;
+.lib-act:hover {
+  border-color: var(--c-primary);
+  color: var(--c-primary-2);
 }
-.lib-del:hover {
-  background: var(--c-danger-soft);
-  color: var(--c-danger);
+.lib-act.is-del {
+  right: auto;
+  left: 7px;
 }
-.lib-del svg {
-  width: 12px;
-  height: 12px;
+.lib-act.is-del:hover {
+  border-color: var(--c-danger);
+  color: var(--c-danger-2);
+}
+.lib-act svg {
+  width: 13px;
+  height: 13px;
 }
 
 .lib-foot {
@@ -665,6 +673,27 @@ svg {
   min-width: 0;
   min-height: 0;
   background: var(--c-surface-3);
+}
+
+.tb-group {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--c-line);
+  border-radius: 11px;
+  background: var(--c-surface-2);
+}
+.tb-group .btn {
+  --btn-bg: transparent;
+  --btn-bd: transparent;
+  width: 34px;
+  height: 33px;
+  border-radius: 8px;
+}
+.tb-group .btn:hover:not(:disabled) {
+  --btn-bg: #fff;
+  --btn-bd: var(--c-line-2);
 }
 
 .toolbar {
@@ -718,9 +747,9 @@ svg {
   background: rgba(255, 255, 255, 0.7);
 }
 .tool[aria-pressed="true"] {
-  background: #fff;
-  color: var(--c-primary);
-  box-shadow: 0 1px 3px rgba(16, 28, 46, 0.14), inset 0 0 0 1px rgba(37, 99, 235, 0.08);
+  background: var(--c-primary);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.4);
 }
 .tool kbd {
   min-width: 16px;
@@ -736,8 +765,8 @@ svg {
   text-align: center;
 }
 .tool[aria-pressed="true"] kbd {
-  border-color: var(--c-primary-line);
-  color: var(--c-primary);
+  border-color: transparent;
+  color: var(--c-primary-2);
 }
 
 .tb-sep {
@@ -1427,7 +1456,7 @@ svg {
   background: var(--c-surface-2);
 }
 .pin-no {
-  flex: 0 0 28px;
+  flex: 0 0 46px;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -1519,6 +1548,32 @@ svg {
   font-size: 12px;
   line-height: 1.55;
   color: var(--c-ink-2);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--c-ink-2);
+  cursor: pointer;
+}
+.check-row[hidden] {
+  display: none;
+}
+.check-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--c-primary);
+}
+.foot-start {
+  margin-right: auto;
+}
+.prop-edit {
+  margin-top: 10px;
+}
+.is-wide {
+  grid-column: 1 / -1;
 }
 
 .mini-btn {
@@ -2037,10 +2092,10 @@ button.check-item::after {
 }
 
 /* 三栏布局下的窄桌面：收紧工具条与状态栏，保证所有按钮直接可见 */
-@media (min-width: 1141px) and (max-width: 1400px) {
+@media (min-width: 1141px) and (max-width: 1480px) {
   .toolbar {
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 5px;
+    padding: 8px;
   }
   .tool {
     padding: 0 7px;
@@ -2062,25 +2117,34 @@ button.check-item::after {
     padding: 0 5px;
   }
   .toolbar .tb-sep {
-    margin: 0;
+    display: none;
   }
   .toolbar .btn-copper {
-    padding: 0 8px;
+    padding: 0 6px;
   }
   .toolbar .btn-icon {
-    width: 32px;
+    width: 30px;
+  }
+  .toolbar .tb-group {
+    padding: 2px;
   }
 }
 
 @media (max-width: 1320px) {
   .layout {
-    grid-template-columns: 268px minmax(0, 1fr) 322px;
+    grid-template-columns: 262px minmax(0, 1fr) 296px;
   }
   .brand {
     min-width: 206px;
   }
   .brand-text h1 {
     font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1141px) and (max-width: 1240px) {
+  .layout {
+    grid-template-columns: 240px minmax(0, 1fr) 272px;
   }
 }
 
@@ -2101,6 +2165,11 @@ button.check-item::after {
 
   .layout {
     grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .stage,
+  .panel {
+    border-radius: 0;
   }
   .only-narrow {
     display: inline-flex;
@@ -2114,6 +2183,7 @@ button.check-item::after {
     bottom: 0;
     z-index: 60;
     width: min(346px, 88vw);
+    overflow-x: hidden;
     box-shadow: var(--sh-3);
     transition: transform 240ms var(--ease);
     will-change: transform;
@@ -2267,13 +2337,21 @@ button.check-item::after {
 
 /* 触屏：关键按钮命中高度不小于 32px */
 @media (pointer: coarse) {
+  .lib-act {
+    width: 32px;
+    height: 32px;
+  }
+  .lib-nav button {
+    height: 32px;
+  }
   .net-row,
   .net-edit {
     height: 32px;
   }
   .statusbar .btn-xs,
   .statusbar .vs-btn,
-  .statusbar .zoom-value {
+  .statusbar .zoom-value,
+  .side-rail .seg-btn {
     height: 32px;
   }
   .statusbar .view-switch {
@@ -2293,7 +2371,20 @@ button.check-item::after {
   }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 680px) {
+  .coach {
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .coach-steps {
+    gap: 7px;
+  }
+  .coach-steps b {
+    margin-right: 3px;
+  }
+  .coach-arrow {
+    display: none;
+  }
   .brand-text h1 {
     font-size: 13.5px;
     letter-spacing: 0;
@@ -2370,6 +2461,14 @@ button.check-item::after {
 
 /* 手机：工具条分两行，第二行放 检查 / 撤销 / 重做 / 删除 */
 @media (max-width: 520px) {
+  .toolbar .tb-group {
+    display: contents;
+  }
+  .tb-group .btn {
+    --btn-bg: #fff;
+    --btn-bd: var(--c-line-2);
+    height: 36px;
+  }
   .toolbar {
     flex-wrap: wrap;
     gap: 3px 6px;
@@ -2448,6 +2547,7 @@ button.check-item::after {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
+    <nav class="lib-nav" id="libNav" aria-label="元件分组"></nav>
     <div class="lib-scroll">
       <div class="lib-list" id="libList"></div>
       <div class="lib-foot">
@@ -2455,7 +2555,7 @@ button.check-item::after {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           自定义元件
         </button>
-        <p class="foot-note">引脚分布按真实封装折算到 2.54mm 网格，虚线框表示元件占位。</p>
+        <p class="foot-note">尺寸按 2.54mm 网格折算，和实物不符时点元件右上角的铅笔修改。</p>
       </div>
     </div>
   </aside>
@@ -2494,9 +2594,12 @@ button.check-item::after {
 
       <div class="tb-spacer"></div>
 
+      <div class="tb-group">
       <button class="btn btn-ghost btn-icon" id="btnCheck" type="button" title="检查短路与网络连通性" aria-label="检查短路与网络连通性">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
       </button>
+      </div>
+      <div class="tb-group" role="group" aria-label="历史与删除">
       <button class="btn btn-ghost btn-icon" id="btnUndo" type="button" disabled title="撤销（Ctrl+Z）" aria-label="撤销">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg>
       </button>
@@ -2506,6 +2609,7 @@ button.check-item::after {
       <button class="btn btn-ghost btn-icon" id="btnDelete" type="button" disabled title="删除所选（Delete）" aria-label="删除所选">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6.5 7l1 13h9l1-13M9 7V4h6v3"/></svg>
       </button>
+      </div>
     </div>
 
     <div class="contextbar" id="contextBar" hidden></div>
@@ -2518,7 +2622,6 @@ button.check-item::after {
         <span><b>4</b> 生成背面走线</span>
       </div>
       <div class="coach-actions">
-        <button class="btn btn-sm btn-outline" id="btnCoachDemo" type="button" aria-label="载入 NE555 示例" title="载入 NE555 示例">看示例</button>
         <button class="btn btn-ghost btn-icon btn-sm" id="btnCoachClose" type="button" aria-label="关闭新手提示">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
@@ -2557,9 +2660,11 @@ button.check-item::after {
 
           <div class="rail-row">
             <span class="rail-label">焊锡线</span>
-            <button class="chip is-on" id="btnSolderColor" type="button" aria-pressed="true" title="按网络分色 / 统一铜色">
-              <span class="chip-dot" id="solderColorDot" style="background:linear-gradient(135deg,#2563eb,#16a34a,#d97706)"></span><span id="solderColorText">按网络</span>
-            </button>
+            <div class="seg" id="solderSeg" role="group" aria-label="焊锡线配色">
+              <button class="seg-btn" type="button" data-solder="multi" aria-pressed="true" title="有网络的按网络分色，没网络的每条一色">多彩</button>
+              <button class="seg-btn" type="button" data-solder="net" aria-pressed="false" title="按网络分色，没网络的用铜色">按网络</button>
+              <button class="seg-btn" type="button" data-solder="copper" aria-pressed="false" title="统一铜色">铜色</button>
+            </div>
           </div>
 
           <label class="rail-range" for="railBgOpacity">
@@ -2658,8 +2763,7 @@ button.check-item::after {
       <div class="file-grid">
         <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">保存工程文件</button>
         <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">打开工程文件</button>
-        <button class="btn btn-outline btn-sm" id="btnExportPng" type="button">导出 PNG</button>
-        <button class="btn btn-outline btn-sm" id="btnDemo" type="button">载入 NE555 示例</button>
+        <button class="btn btn-outline btn-sm is-wide" id="btnExportPng" type="button">导出 PNG</button>
         <button class="btn btn-danger-soft btn-sm" id="btnClear" type="button">清空画布</button>
         <button class="btn btn-danger-soft btn-sm" id="btnReset" type="button">全部重置</button>
       </div>
@@ -2678,7 +2782,7 @@ button.check-item::after {
     <div class="dlg-head">
       <div>
         <h2 id="customTitle">自定义元件</h2>
-        <p>设定占位尺寸，再点格子放引脚</p>
+        <p id="customSub">设定占位尺寸，再点格子放引脚</p>
       </div>
       <button class="btn btn-ghost btn-icon btn-sm" type="button" id="btnCustomClose" aria-label="关闭">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -2688,6 +2792,10 @@ button.check-item::after {
       <div class="field">
         <label for="cName">元件名称</label>
         <input id="cName" type="text" maxlength="24" placeholder="例如：继电器模块" autocomplete="off">
+      </div>
+      <div class="field" id="cQuickField" hidden>
+        <label for="cQuick" id="cQuickLabel">针数</label>
+        <input id="cQuick" type="number" min="2" max="50" inputmode="numeric">
       </div>
       <div class="field-row">
         <div class="field">
@@ -2699,15 +2807,18 @@ button.check-item::after {
           <input id="cH" type="number" min="1" max="50" value="4" inputmode="numeric">
         </div>
       </div>
-      <div class="field">
+      <div class="field" id="cPinField">
         <div class="field-head"><span>引脚位置</span><span class="pill" id="cPinCount">0 脚</span></div>
         <div class="mini-grid-wrap">
           <div class="mini-grid" id="miniGrid" role="group" aria-label="点击格子放置或移除引脚"></div>
         </div>
-        <p class="field-hint">点亮的格子就是引脚，编号按从上到下、从左到右自动生成。</p>
+        <p class="field-hint" id="cPinHint"></p>
       </div>
+      <label class="check-row" id="cAllField" hidden><input type="checkbox" id="cAll"> 同时应用到所有同款元件（含元件库里的定义）</label>
+      <p class="field-error" id="cError" role="alert" hidden></p>
     </div>
     <div class="dlg-foot">
+      <button class="btn btn-ghost foot-start" type="button" id="btnCustomDefault" hidden>恢复默认</button>
       <button class="btn btn-ghost" type="button" id="btnCustomCancel">取消</button>
       <button class="btn btn-primary" type="submit" id="btnCustomCreate">创建并放置</button>
     </div>
@@ -2811,43 +2922,56 @@ function py(y) { return MY + (y + 0.5) * PITCH; }
 function gridW() { return MX * 2 + state.cols * PITCH; }
 function gridH() { return MY * 2 + state.rows * PITCH; }
 
-/* ------------------------------ 网络配色（唯一取色出口） ------------------------------
-   分类色板：[色相, 明度, 文字明度]。前 12 个是间隔 30° 的主色环，顺序上先拉开常见的 7 网以内；
-   后 12 个是错开 15° 的第二环，明度与相邻主色至少差 12%。起点取 12°，避开铜色（约 28°）。
-   明度按木色板面 ≥ 3:1、文字 ≥ 4.5:1 选取；超过 24 个网络才会重复。 */
-const NET_SAT = 68;
+/* ------------------------------ 走线配色（唯一取色出口） ------------------------------
+   固定调色板：[色相, 饱和度, 明度, 文字明度]。前 8 个彼此差别最大，先用完再用后面的。
+   任意两色的色相差 ≥ 26° 或明度差 ≥ 12%；文字明度保证写在板面上 ≥ 4.5:1。 */
 const NET_PALETTE = [
-  [222, 50, 50], [12, 46, 42], [132, 34, 27], [282, 48, 48], [192, 36, 31], [312, 44, 42],
-  [72, 32, 25], [342, 44, 44], [162, 33, 27], [252, 52, 52], [102, 33, 27], [42, 38, 30],
-  [27, 26, 26], [207, 24, 24], [117, 48, 27], [327, 30, 30], [57, 50, 25], [267, 34, 34],
-  [177, 50, 26], [357, 30, 30], [87, 47, 26], [237, 35, 35], [147, 48, 27], [297, 30, 30]
+  [222, 82, 52, 50], [358, 78, 50, 43], [136, 75, 33, 25], [285, 66, 52, 46],
+  [26, 95, 48, 32], [190, 95, 33, 25], [322, 78, 48, 41], [75, 80, 31, 23],
+  [258, 72, 62, 56], [48, 95, 36, 24], [345, 85, 62, 41], [163, 95, 28, 22],
+  [206, 85, 66, 33], [240, 60, 38, 38], [100, 60, 45, 26], [300, 70, 72, 38]
 ];
-let netSlots = new Map();
+const MAIN_COLORS = 8;
+let netSlots = new Map();     // 网络名 → 色板项
+let looseSlots = new Map();   // 没有网络的焊锡线 uid → 色板项
 
-/** 只由「排序后的当前网络名集合」决定分配，所以刷新、导入后颜色不变，也不用写进存档 */
+/** 网络按名字挑固定位置，被占用才顺延；没网络的线按先后顺序用剩下的颜色。
+    只由当前布局决定，刷新、导入后不变，不用写进存档 */
 function refreshNetColors() {
   const names = new Set();
   Object.values(state.pads).forEach((p) => { if (p.net) names.add(p.net); });
   state.traces.forEach((t) => { if (t.net) names.add(t.net); });
-  netSlots = new Map(Array.from(names).sort().map((n, i) => [n, NET_PALETTE[i % NET_PALETTE.length]]));
+  const used = new Set();
+  const total = NET_PALETTE.length;
+  netSlots = new Map(Array.from(names).sort().map((name) => {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    let slot = h % MAIN_COLORS;
+    if (used.size < total) {
+      const range = used.size < MAIN_COLORS ? MAIN_COLORS : total;
+      while (used.has(slot)) slot = (slot + 1) % range;
+    }
+    used.add(slot);
+    return [name, NET_PALETTE[slot]];
+  }));
+  const free = NET_PALETTE.filter((c, i) => !used.has(i));
+  const pool = free.length ? free : NET_PALETTE;
+  looseSlots = new Map(state.traces.filter((t) => t.kind === 'solder' && !t.net)
+    .map((t, i) => [t.uid, pool[i % pool.length]]));
 }
 function netSlot(net) {
   if (!netSlots.has(net)) refreshNetColors();
   return netSlots.get(net) || NET_PALETTE[0];
 }
-const hsl = (h, l, s = NET_SAT) => `hsl(${h} ${s}% ${l}%)`;
-function netColor(net) {
-  const [h, l] = netSlot(net);
-  return hsl(h, l);
-}
-function netColorDark(net) {
-  const [h, l] = netSlot(net);
-  return hsl(h, Math.round(l * 0.55), 55);
-}
+const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+const slotColor = ([h, s, l]) => hsl(h, s, l);
+const slotDark = ([h, s, l]) => hsl(h, Math.min(s, 70), Math.round(l * 0.55));
+const netColor = (net) => slotColor(netSlot(net));
+const netColorDark = (net) => slotDark(netSlot(net));
 /** 直接写在板面上的网络名文字用，保证小字对比度 */
 function netColorText(net) {
-  const [h, , t] = netSlot(net);
-  return hsl(h, t);
+  const [h, s, , t] = netSlot(net);
+  return hsl(h, s, t);
 }
 
 /* ------------------------------ 元件库定义 ------------------------------ */
@@ -2871,74 +2995,64 @@ const LIB = [];
 
 function addLib(o) { LIB.push(o); return o; }
 
-addLib({
-  id: 'twopin', group: '基础', name: '两脚元件', kind: 'twopin', prefix: 'E',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
-  spec: '2 格 · 2 脚', note: '通用两脚元件，脚距 1 格'
-});
-addLib({
-  id: 'resistor', group: '基础', name: '电阻', kind: 'resistor', prefix: 'R',
-  w: 6, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 5, dy: 0, num: 2 }],
-  spec: '6 格 · 2 脚', note: '左右各占 2 格，中间跨空 2 格'
-});
-addLib({
-  id: 'crystal', group: '基础', name: '晶振', kind: 'crystal', prefix: 'X',
-  w: 3, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 }],
-  spec: '3 格 · 2 脚', note: '两脚之间空 1 格'
-});
-addLib({
-  id: 'led', group: '基础', name: 'LED', kind: 'led', prefix: 'D',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1, label: 'A' }, { dx: 1, dy: 0, num: 2, label: 'K' }],
-  spec: '2 格 · 2 脚', note: '长脚为正极（A），短脚负极（K）'
-});
-addLib({
-  id: 'cap', group: '基础', name: '电容', kind: 'cap', prefix: 'C',
-  w: 2, h: 1, pins: [{ dx: 0, dy: 0, num: 1 }, { dx: 1, dy: 0, num: 2 }],
-  spec: '2 格 · 2 脚', note: '陶瓷 / 薄膜电容，2.54mm 脚距'
-});
-addLib({
-  id: 'tact', group: '基础', name: '轻触按键', kind: 'tact', prefix: 'SW',
-  w: 3, h: 3,
-  pins: [
-    { dx: 0, dy: 0, num: 1 }, { dx: 2, dy: 0, num: 2 },
-    { dx: 0, dy: 2, num: 3 }, { dx: 2, dy: 2, num: 4 }
-  ],
-  spec: '3×3 格 · 4 脚', note: '6×6 轻触键，四角引脚（按网格折算）'
-});
-addLib({
-  id: 'header4', group: '基础', name: '排针', kind: 'header', prefix: 'J',
-  w: 4, h: 1, pins: [0, 1, 2, 3].map((i) => ({ dx: i, dy: 0, num: i + 1 })),
-  spec: '1×4 格 · 4 脚', note: '单排针，放置后可在属性里改针数'
-});
+/** 单排引脚：从 (x0, y) 起每隔 step 一脚 */
+function linePins(n, y = 0, labels = [], step = 1, x0 = 0) {
+  return Array.from({ length: n }, (_, i) => ({ dx: x0 + i * step, dy: y, num: i + 1, ...(labels[i] ? { label: labels[i] } : {}) }));
+}
+/** 双排针：每行 2 脚，自左向右、自上而下编号 */
+function pairPins(rows) {
+  return Array.from({ length: rows * 2 }, (_, i) => ({ dx: i % 2, dy: i >> 1, num: i + 1 }));
+}
+const lib = (group, id, name, kind, prefix, w, h, pins, note) => addLib({ id, group, name, kind, prefix, w, h, pins, note });
+
+lib('基础', 'resistor', '电阻', 'resistor', 'R', 5, 1, linePins(2, 0, [], 4), '1/4W 色环电阻卧装，脚距约 10mm');
+lib('基础', 'cap', '无极性电容', 'cap', 'C', 2, 1, linePins(2), '瓷片 / 薄膜电容，2.54mm 脚距');
+lib('基础', 'ecap', '电解电容', 'ecap', 'C', 2, 1, linePins(2, 0, ['+', '−']), '长脚为正极，色带一侧为负极');
+lib('基础', 'crystal', '晶振', 'crystal', 'X', 3, 1, linePins(2, 0, [], 2), '两脚之间空 1 格（HC-49S）');
+lib('基础', 'trimmer', '微调电位器', 'trimmer', 'RP', 3, 2, linePins(3, 1), '3296 蓝白款，2 脚为滑动端');
+lib('基础', 'pot', '旋转电位器', 'pot', 'RP', 3, 3, linePins(3, 2), '底部一排 3 脚，2 脚为滑动端');
+lib('基础', 'tact', '轻触按键', 'tact', 'SW', 3, 3, [[0, 0], [2, 0], [0, 2], [2, 2]].map(([dx, dy], i) => ({ dx, dy, num: i + 1 })), '6×6 轻触键，四角引脚（按网格折算）');
+lib('基础', 'buzzer', '有源蜂鸣器', 'buzzer', 'BZ', 2, 1, linePins(2, 0, ['+', '−']), '外壳比占格大，周围请留空');
+lib('基础', 'twopin', '两脚元件', 'twopin', 'E', 2, 1, linePins(2), '通用两脚元件，脚距 1 格');
+
+lib('半导体', 'diode', '二极管', 'diode', 'D', 4, 1, linePins(2, 0, ['A', 'K'], 3), '1N4148、1N4007 等，色环端为 K');
+lib('半导体', 'led', 'LED', 'led', 'D', 2, 1, linePins(2, 0, ['A', 'K']), '5mm / 3mm 圆头通用，长脚为正极 A');
+lib('半导体', 'led2', '双色 LED', 'led2', 'D', 3, 1, linePins(3, 0, ['R', 'COM', 'G']), '共阴 / 共阳通用，中间为公共端');
+lib('半导体', 'ledrgb', 'RGB LED', 'ledrgb', 'D', 4, 1, linePins(4, 0, ['R', 'COM', 'G', 'B']), '4 脚，常见为共阴，最长脚为公共端');
+lib('半导体', 'to92', '三极管（TO-92）', 'to92', 'Q', 3, 1, linePins(3, 0, ['E', 'B', 'C']), 'S8050、S8550、S9013、2N3904 等；2N2222 等请核对脚序');
+lib('半导体', 'to220', '功率管 / 稳压管（TO-220）', 'to220', 'Q', 3, 3, linePins(3, 2, ['G', 'D', 'S']), 'IRF540 为 G/D/S；7805 对应 IN/GND/OUT；三极管为 B/C/E');
 
 [
-  [8, 4, false], [16, 8, false], [20, 10, false], [40, 20, true]
-].forEach(([n, per, wide]) => {
-  addLib({
-    id: 'dip' + n, group: '芯片', name: `DIP-${n} 芯片`, kind: 'dip', prefix: 'U',
-    w: per, h: wide ? 7 : 4, pins: dipPins(per, wide ? 7 : 4),
-    spec: `${per}×${wide ? 7 : 4} 格 · ${n} 脚`,
-    note: wide ? '宽体 0.6″：两边各 20 脚，两排相距 6 格' : `窄体 0.3″：每排 ${per} 脚，两排相距 3 格`
-  });
+  [4, 'PC817 等光耦'], [6, '4N25、4N35 等光耦'], [8, 'NE555、LM358 等'], [14, '74HC00、LM324 等'],
+  [16, '74HC595、CD4017 等'], [18, 'ULN2803、PIC16F84 等'], [20, 'ATtiny2313、74HC245 等'],
+  [28, '窄体：ATmega8 / 328P、STC15 等单片机'], [40, '宽体：51 / STC89C52、ATmega16 等单片机']
+].forEach(([n, use]) => {
+  const h = n === 40 ? 7 : 4;
+  lib('芯片', 'dip' + n, `DIP-${n} 芯片`, 'dip', 'U', n / 2, h, dipPins(n / 2, h), use);
 });
 
-addLib({
-  id: 'seg10', group: '显示', name: '数码管（10 脚）', kind: 'seg', prefix: 'DP',
-  w: 5, h: 6, pins: rowPins(5, 5, 6, true),
-  spec: '5×6 格 · 10 脚', note: '上下各 5 脚，单位数码管'
-});
-addLib({
-  id: 'matrix16', group: '显示', name: '点阵（16 脚）', kind: 'matrix', prefix: 'MX',
-  w: 8, h: 8, pins: rowPins(8, 8, 8, true),
-  spec: '8×8 格 · 16 脚', note: '8×8 点阵，上下各 8 脚'
-});
-addLib({
-  id: 'matrix20', group: '显示', name: '点阵（20 脚）', kind: 'matrix', prefix: 'MX',
-  w: 10, h: 8, pins: rowPins(10, 10, 8, true),
-  spec: '10×8 格 · 20 脚', note: '上下各 10 脚的点阵'
-});
+lib('显示', 'seg10', '数码管（10 脚）', 'seg', 'DP', 5, 6, rowPins(5, 5, 6, true), '上下各 5 脚，单位数码管');
+lib('显示', 'matrix16', '点阵（16 脚）', 'matrix', 'MX', 8, 8, rowPins(8, 8, 8, true), '8×8 点阵，上下各 8 脚');
+lib('显示', 'matrix20', '点阵（20 脚）', 'matrix', 'MX', 10, 8, rowPins(10, 10, 8, true), '上下各 10 脚的点阵');
+
+lib('接插件', 'header4', '排针', 'header', 'J', 4, 1, linePins(4), '单排，编辑里可直接填针数');
+lib('接插件', 'header2x4', '双排针', 'header2', 'J', 2, 4, pairPins(4), '2 列 × 4 行，行距 1 格');
+lib('接插件', 'dipsw4', '拨码开关（4 位）', 'dipsw', 'SW', 4, 4, dipPins(4, 4), '上下各 4 脚，上下相对的为一组');
+lib('接插件', 'term2', '接线端子 2P', 'term', 'J', 3, 2, linePins(2, 1, [], 2), '脚距 2 格 ≈ 5.08mm');
 
 const LIB_BY_ID = Object.fromEntries(LIB.map((d) => [d.id, d]));
+
+/** 元件的当前定义：内置元件叠加用户修改，自定义元件直接取 customDefs */
+function getDef(id) {
+  const base = LIB_BY_ID[id];
+  if (base) return state.libOverrides[id] ? { ...base, ...state.libOverrides[id] } : base;
+  const d = state.customDefs.find((x) => x.id === id);
+  return d ? { ...d, kind: 'custom', prefix: 'U' } : null;
+}
+function specText(d) {
+  const gap = d.kind === 'resistor' && d.h === 1 && d.pins.length === 2 ? Math.abs(d.pins[1].dx - d.pins[0].dx) - 1 : 0;
+  return `${d.h === 1 ? d.w : d.w + '×' + d.h} 格 · ${d.pins.length} 脚${gap > 0 ? ` · 中间空 ${gap} 格` : ''}`;
+}
 
 /* ------------------------------ 状态 ------------------------------ */
 
@@ -2951,11 +3065,12 @@ function freshState(cols = 30, rows = 20) {
     traces: [],
     pads: {},
     customDefs: [],
+    libOverrides: {},   // 用户改过的内置元件：{ 元件 id: { name, w, h, pins } }
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
     sideBg: true,       // 侧板是否叠加底板图
     viewMode: 'front',  // front = 正面俯视接线图 / back = 背面焊锡走线
-    solderColor: 'net'  // net = 焊锡线按网络分色 / copper = 统一铜色
+    solderColor: 'multi' // multi = 多彩 / net = 只给有网络的线分色 / copper = 统一铜色
   };
 }
 
@@ -3023,8 +3138,43 @@ function normNet(v) {
   return String(v == null ? '' : v).trim().slice(0, 24);
 }
 
+/** 引脚表规范化：去重、裁到范围内，没有编号的补上最小可用编号 */
+function normalizePins(list, w, h) {
+  const seen = new Set(), nums = new Set();
+  const pins = (Array.isArray(list) ? list : [])
+    .filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy))
+    .map((p) => ({ dx: p.dx | 0, dy: p.dy | 0, num: p.num | 0, label: p.label == null ? undefined : String(p.label).slice(0, 6) }))
+    .filter((p) => {
+      const k = padKey(p.dx, p.dy);
+      if (p.dx < 0 || p.dy < 0 || p.dx >= w || p.dy >= h || seen.has(k)) return false;
+      seen.add(k);
+      if (p.num < 1 || nums.has(p.num)) p.num = 0;
+      else nums.add(p.num);
+      return true;
+    });
+  pins.forEach((p) => {
+    if (p.num) return;
+    p.num = freeNum(nums);
+    nums.add(p.num);
+  });
+  return pins;
+}
+function freeNum(nums) {
+  let n = 1;
+  while (nums.has(n)) n++;
+  return n;
+}
+function normalizeDef(d) {
+  if (!d || typeof d !== 'object') return null;
+  const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
+  const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
+  return { name: String(d.name || '自定义元件').slice(0, 24), w, h, pins: normalizePins(d.pins, w, h) };
+}
+
 function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  // 没有 libOverrides 字段的是旧版存档，需要做规格迁移
+  const legacy = !raw.libOverrides || typeof raw.libOverrides !== 'object';
   const cols = clamp(parseInt(raw.cols, 10) || 30, MIN_COLS, MAX_COLS);
   const rows = clamp(parseInt(raw.rows, 10) || 20, MIN_ROWS, MAX_ROWS);
   const out = freshState(cols, rows);
@@ -3033,19 +3183,19 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
-  out.solderColor = raw.solderColor === 'copper' ? 'copper' : 'net';
+  // 旧版只有「按网络 / 铜色」两档，'net' 是当时的默认值，按新的默认「多彩」处理
+  out.solderColor = raw.solderColor === 'copper' || (raw.solderColor === 'net' && !legacy) ? raw.solderColor : 'multi';
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
-      if (!d || typeof d !== 'object') return null;
-      const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
-      const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
-      const pins = Array.isArray(d.pins) ? d.pins.filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy) && p.dx >= 0 && p.dx < w && p.dy >= 0 && p.dy < h).map((p) => ({ dx: p.dx | 0, dy: p.dy | 0 })) : [];
-      return {
-        id: String(d.id || uid('def')),
-        name: String(d.name || '自定义元件').slice(0, 24),
-        w, h, pins
-      };
+      const def = normalizeDef(d);
+      return def && { id: String(d.id || uid('def')), ...def };
     }).filter(Boolean);
+  }
+  if (!legacy) {
+    LIB.forEach(({ id }) => {
+      const def = Object.prototype.hasOwnProperty.call(raw.libOverrides, id) ? normalizeDef(raw.libOverrides[id]) : null;
+      if (def && def.pins.length) out.libOverrides[id] = def;
+    });
   }
 
   if (Array.isArray(raw.components)) {
@@ -3055,9 +3205,7 @@ function normalizeState(raw) {
       const baseH = parseInt(c.baseH, 10);
       if (!Number.isFinite(baseW) || !Number.isFinite(baseH) || baseW < 1 || baseH < 1) return null;
       if (!Array.isArray(c.basePins)) return null;
-      const basePins = c.basePins
-        .filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy))
-        .map((p) => ({ dx: p.dx | 0, dy: p.dy | 0, num: p.num | 0 || undefined, label: p.label }));
+      const basePins = normalizePins(c.basePins, baseW, baseH);
       const comp = {
         uid: String(c.uid || uid('c')),
         name: String(c.name || '元件').slice(0, 24),
@@ -3120,8 +3268,17 @@ function normalizeState(raw) {
     ? raw.viewMode
     : (out.traces.length ? 'back' : 'front');
 
-  // 旧存档的 DIP 还是旧编号方向：按引脚号把引脚和焊盘一起迁到新位置
-  migrateLegacyDipPins(out);
+  // 旧版自定义元件刷新后会丢引脚编号，按位置把焊盘重新对上
+  out.components.forEach((c) => compAbsPins(c).forEach((p) => {
+    const pad = out.pads[padKey(p.x, p.y)];
+    if (pad && pad.owner === c.uid && pad.pin == null) pad.pin = p.num;
+  }));
+
+  if (legacy) {
+    // 旧存档的 DIP 还是旧编号方向：按引脚号把引脚和焊盘一起迁到新位置
+    migrateLegacyDipPins(out);
+    migrateLegacyResistors(out);
+  }
 
   return out;
 }
@@ -3156,6 +3313,37 @@ function migrateLegacyDipPins(st) {
       }
     });
     c.basePins = next;
+  });
+}
+
+/** 旧版电阻占 6 格，新规格 5 格：2 脚内移一格，网络跟着走，接到旧孔位的走线补一段过去 */
+function migrateLegacyResistors(st) {
+  st.components.forEach((c) => {
+    if (c.kind !== 'resistor' || c.libId !== 'resistor' || c.baseW !== 6 || c.baseH !== 1) return;
+    const before = compAbsPins(c);
+    c.baseW = 5;
+    c.basePins = linePins(2, 0, [], 4);
+    const after = compAbsPins(c);
+    const moves = after.map((np) => {
+      const op = before.find((p) => p.num === np.num);
+      const key = op && padKey(op.x, op.y);
+      const pad = key && st.pads[key] && st.pads[key].owner === c.uid ? st.pads[key] : null;
+      return { op, np, key, net: pad ? pad.net : '', owned: !!pad };
+    });
+    moves.forEach((m) => { if (m.owned) delete st.pads[m.key]; });
+    moves.forEach(({ op, np, net }) => {
+      const k = padKey(np.x, np.y);
+      const there = st.pads[k];
+      st.pads[k] = { net: net || (there ? there.net : ''), source: 'pin', owner: c.uid, pin: np.num };
+      if (!op || (op.x === np.x && op.y === np.y)) return;
+      st.traces.forEach((t) => {
+        const at = (p) => p.x === op.x && p.y === op.y;
+        const to = { x: np.x, y: np.y };
+        if (at(t.pts[t.pts.length - 1])) t.pts = dedupePts([...t.pts, to]);
+        else if (at(t.pts[0])) t.pts = dedupePts([to, ...t.pts]);
+      });
+      st.traces = st.traces.filter((t) => t.pts.length > 1);
+    });
   });
 }
 
@@ -3504,10 +3692,8 @@ function textSVG(x, y, str, opts = {}) {
 
 const SVG_CSS = `
 #boardSvg { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; }
-#boardSvg .hole { fill: #c3b293; stroke: #ebe1cc; stroke-width: 2.1; }
-#boardSvg .hole.pad-under { fill: #b07a45; }
-#boardSvg .ruler-text { fill: #a2937a; font-size: 8.5px; font-family: Consolas, "Courier New", monospace; }
-#boardSvg .ruler-tick { stroke: #cfc1a6; stroke-width: 1; }
+#boardSvg[data-view="back"] .board-face { fill: url(#pcbBoardBack); }
+#boardSvg[data-view="back"] .holes { fill: url(#pcbHolesBack); }
 #boardSvg .comp { cursor: inherit; }
 #boardSvg .comp:hover .comp-frame { stroke: rgba(37, 99, 235, 0.45); stroke-width: 1.4; }
 #boardSvg .trace { cursor: inherit; }
@@ -3557,74 +3743,82 @@ function buildShell() {
   applyZoomSize();
 }
 
+function gradSVG(id, stops, attrs = 'x1="0" y1="0" x2="0" y2="1"', tag = 'linearGradient') {
+  return `<${tag} id="${id}" ${attrs}>${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</${tag}>`;
+}
+
 function svgDefs() {
-  return `
-  <linearGradient id="pcbBoardGrad" x1="0" y1="0" x2="0.25" y2="1">
-    <stop offset="0" stop-color="#f7f1e4"/>
-    <stop offset="1" stop-color="#eee4cf"/>
-  </linearGradient>
-  <radialGradient id="pcbPadGrad" cx="0.35" cy="0.3" r="0.85">
-    <stop offset="0" stop-color="#dda263"/>
-    <stop offset="0.55" stop-color="#bd7735"/>
-    <stop offset="1" stop-color="#9c5920"/>
-  </radialGradient>
-  <linearGradient id="pcbChipGrad" x1="0" y1="0" x2="0.2" y2="1">
-    <stop offset="0" stop-color="#3c4552"/>
-    <stop offset="1" stop-color="#2b323c"/>
-  </linearGradient>
-  <linearGradient id="pcbMetalGrad" x1="0" y1="0" x2="0.4" y2="1">
-    <stop offset="0" stop-color="#eef1f4"/>
-    <stop offset="0.45" stop-color="#c3c9d1"/>
-    <stop offset="1" stop-color="#9aa2ad"/>
-  </linearGradient>
-  <radialGradient id="pcbLedGrad" cx="0.36" cy="0.3" r="0.8">
-    <stop offset="0" stop-color="#ffb3a7"/>
-    <stop offset="0.55" stop-color="#ef4444"/>
-    <stop offset="1" stop-color="#a51d1d"/>
-  </radialGradient>
-  <pattern id="pcbHatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-    <line x1="0" y1="0" x2="0" y2="8" stroke="#8c9aae" stroke-width="1" opacity="0.4"/>
-  </pattern>
-  <pattern id="pcbHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${MX}" y="${MY}">
-    <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${HOLE_R}" fill="#c3b293" stroke="#ebe1cc" stroke-width="2.1"/>
-  </pattern>
-  <clipPath id="pcbBoardClip">
-    <rect x="${MX}" y="${MY}" width="${state.cols * PITCH}" height="${state.rows * PITCH}" rx="7"/>
-  </clipPath>
-  <filter id="pcbShadow" x="-8%" y="-8%" width="116%" height="126%">
-    <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#334155" flood-opacity="0.16"/>
-    <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#334155" flood-opacity="0.16"/>
-  </filter>
-  `;
+  const dome = 'cx="0.38" cy="0.32" r="0.78"';
+  const radial = (id, stops, attrs = dome) => gradSVG(id, stops, attrs, 'radialGradient');
+  const c = PITCH / 2;
+  // 孔位图案：正面铜环较淡，背面（焊接面）铜环明显；整板只用一个矩形平铺
+  const holes = (id, ring, edge, op) => `<pattern id="${id}" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${MX}" y="${MY}">
+    <path d="M${PITCH} 0V${PITCH}H0" fill="none" stroke="#b89f6c" stroke-width="0.6" opacity="0.22"/>
+    <circle cx="${c}" cy="${c}" r="6.6" fill="${ring}" stroke="${edge}" stroke-width="0.7" opacity="${op}"/>
+    <circle cx="${c}" cy="${c}" r="${HOLE_R}" fill="#5b4a33"/>
+    <path d="M${c - 2.6} ${c + 1.7}A${HOLE_R} ${HOLE_R} 0 0 0 ${c + 2.6} ${c + 1.7}" fill="none" stroke="#fff6df" stroke-width="0.9" opacity="0.7"/>
+  </pattern>`;
+  return [
+    gradSVG('pcbBoardGrad', [[0, '#f9f2e0'], [1, '#eee1c4']], 'x1="0" y1="0" x2="0.3" y2="1"'),
+    gradSVG('pcbBoardBack', [[0, '#f6ebd2'], [1, '#ead9b6']], 'x1="0" y1="0" x2="0.3" y2="1"'),
+    radial('pcbPadGrad', [[0, '#eebd84'], [0.55, '#c98544'], [1, '#9c5920']], 'cx="0.35" cy="0.3" r="0.85"'),
+    // 元件材质
+    gradSVG('mChip', [[0, '#4a525e'], [0.12, '#363d48'], [0.88, '#262c35'], [1, '#1a1f26']]),
+    gradSVG('mBlack', [[0, '#545b66'], [0.35, '#2d333c'], [1, '#15181d']]),
+    gradSVG('mMetal', [[0, '#fbfcfd'], [0.45, '#c6ccd4'], [0.55, '#aab2bc'], [1, '#e2e6ea']]),
+    gradSVG('mLead', [[0, '#f4f6f8'], [0.5, '#b4bbc4'], [1, '#7f8791']]),
+    gradSVG('mResistor', [[0, '#fbeed0'], [0.35, '#ecd3a0'], [1, '#b98f4f']]),
+    gradSVG('mGreen', [[0, '#4fbd80'], [0.5, '#279158'], [1, '#17683c']]),
+    gradSVG('mBlue', [[0, '#5a9bf0'], [0.5, '#2c6fd0'], [1, '#1a4a96']]),
+    gradSVG('mGold', [[0, '#fff0b8'], [0.5, '#dcae4c'], [1, '#94691c']]),
+    gradSVG('mModule', [[0, '#e9eef6'], [1, '#c5d0e0']]),
+    gradSVG('mShine', [[0, '#ffffff', 0.55], [1, '#ffffff', 0]]),
+    radial('mCeramic', [[0, '#fbd79a'], [0.6, '#e0a14c'], [1, '#a9691f']]),
+    radial('mCan', [[0, '#ffffff'], [0.6, '#cdd3da'], [1, '#8d96a1']]),
+    radial('mKnob', [[0, '#6d7683'], [0.6, '#363d47'], [1, '#171b20']]),
+    radial('mRed', [[0, '#ffc9c0'], [0.45, '#f2504a'], [1, '#a11717']]),
+    radial('mMilk', [[0, '#ffffff'], [0.6, '#e6ebf2'], [1, '#a5b0bf']]),
+    gradSVG('mTwoTone', [[0, '#e5403c'], [0.42, '#f38a7c'], [0.58, '#8fd694'], [1, '#22913f']], 'x1="0" y1="0" x2="1" y2="0"'),
+    `<pattern id="pcbHatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#e8eefb" opacity="0.55"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7d93bd" stroke-width="1.6" opacity="0.4"/></pattern>`,
+    holes('pcbHoles', '#dcb888', '#b98a52', 0.42),
+    holes('pcbHolesBack', '#d59a5c', '#935a24', 0.95),
+    `<clipPath id="pcbBoardClip"><rect x="${MX}" y="${MY}" width="${state.cols * PITCH}" height="${state.rows * PITCH}" rx="4"/></clipPath>`,
+    `<filter id="pcbShadow" x="-8%" y="-8%" width="116%" height="126%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#4a3a1c" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#1f2a3d" flood-opacity="0.18"/>
+    </filter>`
+  ].join('');
 }
 
 function boardLayerSVG() {
   const x = MX, y = MY, w = state.cols * PITCH, h = state.rows * PITCH;
-  const parts = [];
-  parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#pcbBoardGrad)" filter="url(#pcbShadow)"/>`);
+  const E = 7; // 板边比孔位区多出的宽度
+  const parts = [
+    // 板厚 + 板面 + 边缘高光
+    `<rect x="${x - E}" y="${y - E + 3}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="#b99c66" filter="url(#pcbShadow)"/>`,
+    `<rect class="board-face" x="${x - E}" y="${y - E}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="url(#pcbBoardGrad)" stroke="#c6ab76" stroke-width="1"/>`,
+    `<rect x="${x - E + 1.6}" y="${y - E + 1.6}" width="${w + E * 2 - 3.2}" height="${h + E * 2 - 3.2}" rx="7.6" fill="none" stroke="#fffaf0" stroke-width="1.3" opacity="0.85"/>`
+  ];
   if (state.bg.data) {
     parts.push(`<g id="pcbBgImage" clip-path="url(#pcbBoardClip)" opacity="${f(state.bg.opacity)}">
-      <image href="${state.bg.data}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>
+      <image href="${esc(state.bg.data)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>
     </g>`);
   }
-  parts.push(`<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="7" fill="none" stroke="#d7c8ab" stroke-width="1"/>`);
-
   // 孔位：用图案平铺，250×100 也只是一个 rect，不生成上万个节点
-  parts.push(`<rect class="holes" x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#pcbHoles)" aria-hidden="true"/>`);
+  parts.push(`<rect class="holes" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#pcbHoles)" aria-hidden="true"/>`);
 
-  // 行号 / 列号
+  // 标尺：每 5 格一个数字
   const marks = [];
   for (let gx = 0; gx < state.cols; gx++) {
-    if (gx === 0 || (gx + 1) % 5 === 0) {
-      marks.push(textSVG(px(gx), y - 10, String(gx + 1), { size: 8.5, fill: '#a2937a', mono: true }));
-      marks.push(lineSVG(px(gx), y - 6, px(gx), y - 2, '#cfc1a6', 1));
-    }
+    if (gx && (gx + 1) % 5) continue;
+    marks.push(textSVG(px(gx), y - E - 7, String(gx + 1), { size: 9, fill: '#6d7f99', mono: true }));
+    marks.push(lineSVG(px(gx), y - E - 4.5, px(gx), y - E - 1.5, '#a9b7cb', 1));
   }
   for (let gy = 0; gy < state.rows; gy++) {
-    if (gy === 0 || (gy + 1) % 5 === 0) {
-      marks.push(`<text x="${x - 10}" y="${f(py(gy) + 2.5)}" text-anchor="end" font-size="8.5" fill="#a2937a" font-family="Consolas, monospace">${gy + 1}</text>`);
-      marks.push(lineSVG(x - 6, py(gy), x - 2, py(gy), '#cfc1a6', 1));
-    }
+    if (gy && (gy + 1) % 5) continue;
+    marks.push(textSVG(x - E - 6, py(gy) + 3, String(gy + 1), { size: 9, fill: '#6d7f99', mono: true, anchor: 'end' }));
+    marks.push(lineSVG(x - E - 4.5, py(gy), x - E - 1.5, py(gy), '#a9b7cb', 1));
   }
   parts.push(`<g class="rulers" aria-hidden="true">${marks.join('')}</g>`);
   return parts.join('');
@@ -3635,7 +3829,7 @@ function renderAll() {
   renderScene();
   renderOverlay();
   updateStatus();
-  applyViewUI(); // 换板 / 载入示例会直接改 viewMode，按钮状态要跟上
+  applyViewUI(); // 换板会直接改 viewMode，按钮状态要跟上
   syncRailUI();
 }
 
@@ -3707,7 +3901,25 @@ function fitZoom() {
   setZoom(Math.max(0.05, z));
 }
 
-/* ------------------------------ 元件绘制 ------------------------------ */
+/* ------------------------------ 元件绘制 ------------------------------
+   所有 art* 都在「未旋转」的本地坐标里作画：原点是占格左上角，单位 px；
+   旋转由 compSVG 统一套 transform。引脚位置一律取自 basePins，改过尺寸的元件也能画对。 */
+
+const ART = {
+  resistor: artResistor, crystal: artCrystal, led: artLed, led2: artLed, ledrgb: artLed,
+  cap: artCap, ecap: artEcap, diode: artDiode, buzzer: artBuzzer, tact: artTact,
+  trimmer: artTrimmer, pot: artPot, to92: artTo92, to220: artTo220, dip: artDip,
+  seg: artSeg, matrix: artMatrix, header: artHeader, header2: artHeader, dipsw: artDipSwitch, term: artTerminal
+};
+
+/** 元件本体（本地坐标）。a = { kind, W, H, pins:[{ x, y, num, label }] } */
+function compArt(c) {
+  const a = {
+    kind: c.kind, W: c.baseW * PITCH, H: c.baseH * PITCH,
+    pins: c.basePins.map((p) => ({ x: (p.dx + 0.5) * PITCH, y: (p.dy + 0.5) * PITCH, num: p.num, label: p.label }))
+  };
+  return (a.pins.length && ART[c.kind] ? ART[c.kind] : artGeneric)(a);
+}
 
 function compSVG(c) {
   const g = compGeom(c);
@@ -3715,226 +3927,302 @@ function compSVG(c) {
   const y0 = MY + c.y * PITCH;
   const W = g.w * PITCH;
   const H = g.h * PITCH;
-  let art = '';
-  if (c.occupy) art = artOccupy(c, g, x0, y0, W, H);
-  else if (c.kind === 'dip') art = artDip(c, g, x0, y0, W, H);
-  else if (c.kind === 'resistor') art = artResistor(c, x0, y0, W, H);
-  else if (c.kind === 'crystal') art = artCrystal(c, x0, y0, W, H);
-  else if (c.kind === 'led') art = artLed(c, x0, y0, W, H);
-  else if (c.kind === 'cap') art = artCap(c, x0, y0, W, H);
-  else if (c.kind === 'tact') art = artTact(c, g, x0, y0, W, H);
-  else if (c.kind === 'seg') art = artSeg(c, x0, y0, W, H);
-  else if (c.kind === 'matrix') art = artMatrix(c, x0, y0, W, H);
-  else if (c.kind === 'header') art = artHeader(c, g, x0, y0, W, H);
-  else art = artGeneric(c, g, x0, y0, W, H);
-  return `<g class="comp kind-${esc(c.kind)}" data-uid="${c.uid}" role="listitem">${art}
+  let art;
+  if (c.occupy) {
+    art = artOccupy(c, g, x0, y0, W, H);
+  } else {
+    const shift = { 0: [0, 0], 90: [W, 0], 180: [W, H], 270: [0, H] }[g.rot] || [0, 0];
+    art = `<g transform="translate(${f(x0 + shift[0])} ${f(y0 + shift[1])}) rotate(${g.rot})">${compArt(c)}</g>${refLabel(c, g, x0, y0, W, H)}`;
+  }
+  // 透明的整块矩形让空隙处也能悬停出提示
+  return `<g class="comp kind-${esc(c.kind)}" data-uid="${esc(c.uid)}" role="listitem">
+    <rect x="${f(x0)}" y="${f(y0)}" width="${f(W)}" height="${f(H)}" fill="#fff" fill-opacity="0"/>${art}
     <rect class="comp-frame" x="${f(x0 + 1.5)}" y="${f(y0 + 1.5)}" width="${f(W - 3)}" height="${f(H - 3)}" rx="5" fill="none" stroke="none" pointer-events="none"/>
     <title>${esc(c.ref ? c.ref + ' · ' : '')}${esc(c.name)}（${g.w}×${g.h} 格）</title>
   </g>`;
 }
 
-function refLabel(c, x, y, W, H, inside, opts = {}) {
+const REF_INSIDE = new Set(['dip', 'seg', 'matrix', 'custom', 'twopin']);
+
+/** 位号始终正着读：大块元件写在本体中间，小元件写在外侧 */
+function refLabel(c, g, x, y, W, H) {
   if (!c.ref) return '';
-  if (inside) {
-    return textSVG(x + W / 2, y + H / 2 + 3.6, c.ref, {
-      size: opts.size || 11, weight: 700, fill: opts.fill || '#e9eef7'
-    });
+  const cx = x + W / 2;
+  if (REF_INSIDE.has(c.kind) && Math.min(W, H) >= PITCH * 3) {
+    const light = c.kind === 'custom' || c.kind === 'twopin';
+    const low = c.kind === 'seg' || c.kind === 'matrix';
+    const size = low ? 8 : 12;
+    return textSVG(cx, low ? y + H - PITCH * 0.95 : y + H / 2 + 4, c.ref, { size, weight: 700, fill: light ? '#3c4a60' : low ? '#a9b6c8' : '#f1f5fb' });
   }
-  const above = c.y > 0;
-  const ty = above ? y - 5 : y + H + 10;
-  return textSVG(x + W / 2, ty, c.ref, {
-    size: opts.size || 9.5, weight: 600, fill: opts.fill || '#6a7688',
-    stroke: '#f3ecdd', strokeWidth: 2.6
+  const below = c.y === 0;
+  return textSVG(cx, below ? y + H + (g.h === 1 && pinTagged(c) ? 21 : 12) : y - (c.kind === 'header2' && c.rot % 180 ? 14 : 5), c.ref, {
+    size: 9.5, weight: 700, fill: '#46546a', stroke: '#f6eedb', strokeWidth: 2.8
   });
 }
 
-function artDip(c, g, x, y, W, H) {
-  // 用引脚的实际范围决定芯片本体，避免旋转/旧数据导致本体过窄
-  const xs = g.pins.map((p) => p.dx);
-  const ys = g.pins.map((p) => p.dy);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const px0 = x + minX * PITCH;
-  const py0 = y + minY * PITCH;
-  const pw = (maxX - minX + 1) * PITCH;
-  const ph = (maxY - minY + 1) * PITCH;
+const softShadow = (x, y, w, h, r) => rectSVG(x + 1, y + 2.4, w, h, r, '#2a2110', 'opacity="0.24"');
+const roundShadow = (cx, cy, r) => circleSVG(cx + 1, cy + 2.4, r, '#2a2110', 'opacity="0.24"');
 
-  // 长边方向几乎铺满，两排引脚之间留出本体厚度 → 看起来更“饱满”
-  const swapped = c.rot === 90 || c.rot === 270;
-  const ix = swapped ? PITCH * 0.56 : 2;
-  const iy = swapped ? 2 : PITCH * 0.56;
-  const bx = px0 + ix, by = py0 + iy;
-  const bw = pw - ix * 2, bh = ph - iy * 2;
-  const r = Math.min(6, Math.min(bw, bh) * 0.12);
+/** 金属引线 */
+function leadSVG(x1, y1, x2, y2, w = 2.6) {
+  if (Math.hypot(x2 - x1, y2 - y1) < 1) return '';
+  return lineSVG(x1, y1, x2, y2, '#79828d', w, 'stroke-linecap="round"') + lineSVG(x1, y1 - 0.4, x2, y2 - 0.4, '#e9edf1', w * 0.42, 'stroke-linecap="round"');
+}
 
-  let s = rectSVG(bx, by, bw, bh, r, 'url(#pcbChipGrad)', 'stroke="#1a222c" stroke-width="1.2"');
-  s += rectSVG(bx + 3, by + 3, bw - 6, bh - 6, Math.max(1, r - 2), 'none', 'stroke="#ffffff" stroke-opacity="0.055" stroke-width="1"');
+/** 两脚元件：以首尾两脚连线为轴作画，draw 收到半轴长 L 与放大系数 k */
+function axialArt(a, draw) {
+  const p = a.pins[0], q = a.pins[a.pins.length - 1];
+  const len = Math.hypot(q.x - p.x, q.y - p.y);
+  const ang = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI;
+  const k = clamp(Math.min(a.W, a.H) / PITCH, 1, 4);
+  return `<g transform="translate(${f((p.x + q.x) / 2)} ${f((p.y + q.y) / 2)}) rotate(${f(ang)})">${draw(len / 2, k)}</g>`;
+}
 
-  const p1 = g.pins.find((q) => q.num === 1) || g.pins[0];
-  if (p1) {
-    const ax = x + (p1.dx + 0.5) * PITCH;
-    const ay = y + (p1.dy + 0.5) * PITCH;
-    s += circleSVG(ax + (bx + bw / 2 - ax) * 0.42, ay + (by + bh / 2 - ay) * 0.42, 2.5, '#0c1117', 'opacity="0.9"');
+/** 多脚小元件：本体中心，引线从各脚连过来 */
+const pinsCenter = (a) => ({
+  x: a.pins.reduce((n, p) => n + p.x, 0) / a.pins.length,
+  y: a.pins.reduce((n, p) => n + p.y, 0) / a.pins.length
+});
+
+function artResistor(a) {
+  return axialArt(a, (L, k) => {
+    const b = clamp(L - 15, 9, 36 * k), r = 7.4 * k, n = r * 0.78, e = Math.min(9 * k, b * 0.4);
+    const body = `M${f(-b + 3)} ${f(-r)}H${f(-b + e)}Q${f(-b + e + 3)} ${f(-n)} ${f(-b + e + 6)} ${f(-n)}H${f(b - e - 6)}Q${f(b - e - 3)} ${f(-n)} ${f(b - e)} ${f(-r)}H${f(b - 3)}Q${f(b + 1)} 0 ${f(b - 3)} ${f(r)}H${f(b - e)}Q${f(b - e - 3)} ${f(n)} ${f(b - e - 6)} ${f(n)}H${f(-b + e + 6)}Q${f(-b + e + 3)} ${f(n)} ${f(-b + e)} ${f(r)}H${f(-b + 3)}Q${f(-b - 1)} 0 ${f(-b + 3)} ${f(-r)}Z`;
+    const bands = [[-b + e * 0.45, '#8a4b1f', r], [-b * 0.3, '#1d1d1f', n], [b * 0.02, '#c9302c', n], [b - e * 0.75, '#c99a2e', r]];
+    return leadSVG(-L, 0, L, 0)
+      + `<path d="${body}" transform="translate(1 2.4)" fill="#2a2110" opacity="0.24"/><path d="${body}" fill="url(#mResistor)" stroke="#8d6a34" stroke-width="0.8"/>`
+      + bands.map(([x, col, h]) => rectSVG(x - 1.6, -h + 0.5, 3.4, h * 2 - 1, 0.6, col)).join('')
+      + rectSVG(-b + 5, -n + 1.4, b * 2 - 10, 2, 1, '#ffffff', 'opacity="0.5"');
+  });
+}
+
+function artDiode(a) {
+  return axialArt(a, (L, k) => {
+    const b = clamp(L - 13, 8, 24 * k), r = 7 * k;
+    return leadSVG(-L, 0, L, 0) + softShadow(-b, -r, b * 2, r * 2, 2.5)
+      + rectSVG(-b, -r, b * 2, r * 2, 2.5, 'url(#mBlack)', 'stroke="#0d1014" stroke-width="0.8"')
+      + rectSVG(b - 9 * Math.min(k, b / 14), -r + 0.4, 5, r * 2 - 0.8, 0.5, 'url(#mMetal)')
+      + rectSVG(-b + 3, -r + 1.6, b * 2 - 6, 1.6, 0.8, '#ffffff', 'opacity="0.28"');
+  });
+}
+
+function artCrystal(a) {
+  return axialArt(a, (L, k) => {
+    const b = clamp(L - 4, 13, 24 * k), r = 8.6 * k;
+    return leadSVG(-L, 0, L, 0) + softShadow(-b, -r, b * 2, r * 2, r)
+      + rectSVG(-b, -r, b * 2, r * 2, r, 'url(#mMetal)', 'stroke="#7d8793" stroke-width="0.9"')
+      + rectSVG(-b + 3, -r + 3, b * 2 - 6, r * 2 - 6, r - 3, 'url(#mMetal)', 'stroke="#ffffff" stroke-width="0.8"')
+      + rectSVG(-b * 0.42, -1.1, b * 0.84, 2.2, 1, '#7d8793', 'opacity="0.55"');
+  });
+}
+
+function artCap(a) {
+  return axialArt(a, (L, k) => {
+    const rx = clamp(L * 0.95, 12.5, 17 * k), ry = 11.6 * k;
+    const el = (x, y, w, h, fill, extra = '') => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(w)}" ry="${f(h)}" fill="${fill}" ${extra}/>`;
+    return leadSVG(-L, 0, L, 0) + el(1, 2.4, rx, ry, '#2a2110', 'opacity="0.24"')
+      + el(0, 0, rx, ry, 'url(#mCeramic)', 'stroke="#8f5a1c" stroke-width="0.8"')
+      + el(-rx * 0.2, -ry * 0.52, rx * 0.5, ry * 0.2, '#ffffff', 'opacity="0.5"');
+  });
+}
+
+function artEcap(a) {
+  return axialArt(a, (L, k) => {
+    const r = Math.max(12.8, Math.min(L * 0.98, 12.8 * k)), t = r - 2.6;
+    // 负极色带在 − 脚一侧
+    const arc = (R, deg) => { const d = deg * Math.PI / 180; return [f(R * Math.cos(d)), f(R * Math.sin(d))]; };
+    const [x1, y1] = arc(r, -58), [x2, y2] = arc(r, 58);
+    return roundShadow(0, 0, r) + circleSVG(0, 0, r, '#22335c', 'stroke="#101a33" stroke-width="0.8"')
+      + `<path d="M0 0L${x1} ${y1}A${f(r)} ${f(r)} 0 0 1 ${x2} ${y2}Z" fill="#dfe6f2"/>`
+      + circleSVG(0, 0, t, 'url(#mCan)', 'stroke="#7c8693" stroke-width="0.6"')
+      + [0, 60, 120].map((d) => { const [x, y] = arc(t * 0.78, d + 90); return lineSVG(-x, -y, x, y, '#6f7985', 1.1, 'stroke-linecap="round"'); }).join('');
+  });
+}
+
+function artBuzzer(a) {
+  return axialArt(a, (L, k) => {
+    const r = Math.max(13, Math.min(L, 13 * k));
+    return roundShadow(0, 0, r) + circleSVG(0, 0, r, 'url(#mKnob)', 'stroke="#0d1014" stroke-width="0.9"')
+      + circleSVG(0, 0, r - 2.8, 'none', 'stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"')
+      + circleSVG(0, 0, r * 0.24, '#05070a', 'stroke="#8b94a0" stroke-width="0.9"')
+      + textSVG(-r * 0.5, -r * 0.5, '+', { size: 8, weight: 700, fill: '#ffffff' });
+  });
+}
+
+/** 圆头灯珠：普通 / 双色 / RGB */
+function artLed(a) {
+  const c = pinsCenter(a);
+  const k = clamp(Math.min(a.W, a.H) / PITCH, 1, 4);
+  const r = 12.6 * k;
+  const last = a.pins[a.pins.length - 1];
+  const fill = { led: 'mRed', led2: 'mTwoTone', ledrgb: 'mMilk' }[a.kind];
+  let s = a.pins.map((p) => leadSVG(p.x, p.y, c.x, c.y, 2.2)).join('');
+  s += roundShadow(c.x, c.y, r) + circleSVG(c.x, c.y, r, `url(#${fill})`, 'stroke="#5d1d1d" stroke-opacity="0.55" stroke-width="0.9"');
+  // 负极一侧的切边
+  if (a.kind === 'led') {
+    const d = Math.atan2(last.y - c.y, last.x - c.x) * 180 / Math.PI;
+    s += `<path transform="translate(${f(c.x)} ${f(c.y)}) rotate(${f(d)})" d="M${f(r * 0.86)} ${f(-r * 0.5)}V${f(r * 0.5)}" stroke="#7f1717" stroke-width="2.2" stroke-linecap="round"/>`;
   }
-  s += textSVG(bx + bw / 2, by + bh / 2 + 3.6, c.ref, {
-    size: Math.min(12, Math.max(9.5, bw / 10)), weight: 700, fill: '#e9eef7'
-  });
-  return s;
-}
-
-function artResistor(c, x, y, W, H) {
-  const cy = y + H / 2;
-  const bx = x + 1.35 * PITCH;
-  const bw = 3.3 * PITCH;
-  const bh = Math.min(16, H * 0.64);
-  let s = '';
-  s += lineSVG(x + PITCH * 0.5, cy, bx, cy, '#8d929a', 1.7, 'stroke-linecap="round"');
-  s += lineSVG(bx + bw, cy, x + PITCH * 5.5, cy, '#8d929a', 1.7, 'stroke-linecap="round"');
-  s += rectSVG(bx, cy - bh / 2, bw, bh, 3, '#f2e2c4', 'stroke="#c8a468" stroke-width="1"');
-  const bands = ['#6b4423', '#1f2937', '#b91c1c'];
-  bands.forEach((col, i) => {
-    s += rectSVG(bx + bw * (0.2 + i * 0.19), cy - bh / 2 + 1, 3.2, bh - 2, 0.8, col);
-  });
-  s += refLabel(c, x, y, W, H, false);
-  return s;
-}
-
-function artCrystal(c, x, y, W, H) {
-  const cy = y + H / 2;
-  const bx = x + 0.92 * PITCH;
-  const bw = 1.16 * PITCH;
-  const bh = Math.min(17, H * 0.66);
-  let s = '';
-  s += lineSVG(x + PITCH * 0.5, cy, bx, cy, '#8d929a', 1.7, 'stroke-linecap="round"');
-  s += lineSVG(bx + bw, cy, x + PITCH * 2.5, cy, '#8d929a', 1.7, 'stroke-linecap="round"');
-  s += rectSVG(bx, cy - bh / 2, bw, bh, bh / 2.4, 'url(#pcbMetalGrad)', 'stroke="#8e97a3" stroke-width="1"');
-  s += rectSVG(bx + 3, cy - bh / 2 + 2, bw - 6, bh - 4, 2, 'none', 'stroke="#ffffff" stroke-opacity="0.4" stroke-width="0.8"');
-  s += refLabel(c, x, y, W, H, false);
-  return s;
-}
-
-function artLed(c, x, y, W, H) {
-  const cx = x + PITCH;
-  const cy = y + H / 2;
-  const r = Math.min(13, H * 0.55);
-  let s = '';
-  s += lineSVG(x + PITCH * 0.5, cy, cx - r + 2, cy, '#8d929a', 1.6, 'stroke-linecap="round"');
-  s += lineSVG(cx + r - 2, cy, x + PITCH * 1.5, cy, '#8d929a', 1.6, 'stroke-linecap="round"');
-  s += circleSVG(cx, cy, r, 'url(#pcbLedGrad)', 'stroke="#8e2222" stroke-width="1"');
-  s += circleSVG(cx - r * 0.25, cy - r * 0.28, r * 0.32, '#ffffff', 'opacity="0.38"');
-  s += lineSVG(cx - r * 0.7, cy + r * 0.62, cx + r * 0.7, cy + r * 0.62, '#7f1d1d', 2, 'stroke-linecap="round"');
-  s += textSVG(x + PITCH * 0.5, y + 4.5, '+', { size: 9, weight: 700, fill: '#b45309' });
-  s += refLabel(c, x, y, W, H, false);
-  return s;
-}
-
-function artCap(c, x, y, W, H) {
-  const cx = x + PITCH;
-  const cy = y + H / 2;
-  const rx = PITCH * 0.34;
-  const ry = Math.min(11, H * 0.42);
-  let s = '';
-  s += lineSVG(x + PITCH * 0.5, cy, cx - rx, cy, '#8d929a', 1.6, 'stroke-linecap="round"');
-  s += lineSVG(cx + rx, cy, x + PITCH * 1.5, cy, '#8d929a', 1.6, 'stroke-linecap="round"');
-  s += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="#ecdfc8" stroke="#b9a483" stroke-width="1"/>`;
-  s += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx * 0.5)}" ry="${f(ry * 0.5)}" fill="none" stroke="#c9b795" stroke-width="0.8" opacity="0.8"/>`;
-  s += refLabel(c, x, y, W, H, false);
-  return s;
-}
-
-function artTact(c, g, x, y, W, H) {
-  const inset = 0.42 * PITCH;
-  const s0 = Math.min(W, H) - inset * 2;
-  const bx = x + (W - s0) / 2;
-  const by = y + (H - s0) / 2;
-  let s = '';
-  g.pins.forEach((p) => {
-    const px0 = x + (p.dx + 0.5) * PITCH;
-    const py0 = y + (p.dy + 0.5) * PITCH;
-    const tx = clamp(px0, bx + 3, bx + s0 - 3);
-    const ty = clamp(py0, by + 3, by + s0 - 3);
-    s += lineSVG(px0, py0, tx, ty, '#8d929a', 1.6, 'stroke-linecap="round"');
-  });
-  s += rectSVG(bx, by, s0, s0, 5, '#dfe4ea', 'stroke="#9aa6b5" stroke-width="1"');
-  s += rectSVG(bx + 3, by + 3, s0 - 6, s0 - 6, 4, 'none', 'stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"');
-  s += circleSVG(bx + s0 / 2, by + s0 / 2, s0 * 0.26, '#c4ccd7', 'stroke="#8e9aa9" stroke-width="1"');
-  s += circleSVG(bx + s0 / 2, by + s0 / 2, s0 * 0.13, '#aeb8c5');
-  s += refLabel(c, x, y, W, H, false);
-  return s;
-}
-
-function artSeg(c, x, y, W, H) {
-  let s = '';
-  s += rectSVG(x + 3, y + 3, W - 6, H - 6, 5, '#262c35', 'stroke="#12171d" stroke-width="1.2"');
-  s += rectSVG(x + 7, y + 7, W - 14, H - 14, 3, '#1b2027', 'stroke="#3a424e" stroke-width="0.8"');
-  const l = x + W * 0.3, t = y + H * 0.14, sw = W * 0.4, sh = H * 0.6;
-  const segs = [
-    [l + 7, t, l + sw - 7, t, 0.85],
-    [l, t + 7, l, t + sh / 2 - 6, 0.28],
-    [l + sw, t + 7, l + sw, t + sh / 2 - 6, 0.28],
-    [l + 7, t + sh / 2, l + sw - 7, t + sh / 2, 0.28],
-    [l, t + sh / 2 + 6, l, t + sh - 7, 0.28],
-    [l + sw, t + sh / 2 + 6, l + sw, t + sh - 7, 0.28],
-    [l + 7, t + sh, l + sw - 7, t + sh, 0.28]
-  ];
-  segs.forEach(([x1, y1, x2, y2, op]) => {
-    s += lineSVG(x1, y1, x2, y2, '#f87171', 4, `stroke-linecap="round" opacity="${op}"`);
-  });
-  s += circleSVG(l + sw + 7, t + sh, 2.4, '#f87171', 'opacity="0.5"');
-  s += textSVG(x + W / 2, y + H - 8, c.ref, { size: 8, weight: 600, fill: '#8ea0b6', mono: true });
-  return s;
-}
-
-function artMatrix(c, x, y, W, H) {
-  let s = '';
-  s += rectSVG(x + 3, y + 3, W - 6, H - 6, 5, '#232830', 'stroke="#11151b" stroke-width="1.2"');
-  s += rectSVG(x + 8, y + 8, W - 16, H - 16, 3, '#171b21', 'stroke="#333b46" stroke-width="0.8"');
-  const cols = 8, rows = 8;
-  const areaX = x + 0.8 * PITCH;
-  const areaY = y + 0.8 * PITCH;
-  const areaW = W - 1.6 * PITCH;
-  const areaH = H - 1.6 * PITCH;
-  for (let r = 0; r < rows; r++) {
-    for (let k = 0; k < cols; k++) {
-      s += circleSVG(areaX + areaW * (k / (cols - 1)), areaY + areaH * (r / (rows - 1)), 1.7, '#f87171', 'opacity="0.32"');
-    }
+  s += circleSVG(c.x, c.y, r * 0.72, 'none', 'stroke="#ffffff" stroke-opacity="0.45" stroke-width="1"');
+  if (a.kind === 'ledrgb') {
+    s += [['#ef4444', -0.32, 0.12], ['#22c55e', 0, -0.3], ['#3b82f6', 0.32, 0.12]].map(([col, dx, dy]) => circleSVG(c.x + r * dx, c.y + r * dy, r * 0.24, col, 'opacity="0.85"')).join('');
   }
-  s += textSVG(x + W / 2, y + H - 6, c.ref, { size: 8, weight: 600, fill: '#7f8b9c', mono: true });
-  return s;
+  return s + `<ellipse cx="${f(c.x - r * 0.3)}" cy="${f(c.y - r * 0.42)}" rx="${f(r * 0.3)}" ry="${f(r * 0.16)}" fill="#ffffff" opacity="0.75"/>`;
 }
 
-function artHeader(c, g, x, y, W, H) {
-  const stripH = Math.min(15, H * 0.58);
-  let s = '';
-  s += rectSVG(x + 2.5, y + H / 2 - stripH / 2, W - 5, stripH, 2, '#1f2937', 'stroke="#0f172a" stroke-width="0.8"');
-  g.pins.forEach((p) => {
-    const cx = x + (p.dx + 0.5) * PITCH;
-    s += rectSVG(cx - 3.3, y + H / 2 - 3.3, 6.6, 6.6, 1, '#d4a24c', 'stroke="#8f6520" stroke-width="0.7"');
-    s += rectSVG(cx - 1.7, y + H / 2 - 1.7, 3.4, 3.4, 0.6, '#2b3138');
+function artTo92(a) {
+  const c = pinsCenter(a);
+  const k = clamp(Math.min(a.W / 3, a.H) / PITCH, 1, 4), r = 17 * k, top = -9.5 * k, bot = 12 * k;
+  // 俯视 D 形：上边是平面，下边是圆弧
+  const d = `M${f(-r)} ${f(top)}H${f(r)}C${f(r)} ${f(bot * 0.7)} ${f(r * 0.55)} ${f(bot)} 0 ${f(bot)}C${f(-r * 0.55)} ${f(bot)} ${f(-r)} ${f(bot * 0.7)} ${f(-r)} ${f(top)}Z`;
+  return a.pins.map((p) => leadSVG(p.x, p.y, c.x, c.y)).join('')
+    + `<g transform="translate(${f(c.x)} ${f(c.y)})"><path d="${d}" transform="translate(1 2.4)" fill="#2a2110" opacity="0.24"/>
+      <path d="${d}" fill="url(#mBlack)" stroke="#0d1014" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M${f(-r + 2)} ${f(top + 1.4)}H${f(r - 2)}" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.2"/></g>`;
+}
+
+/** 引脚集中在下边时，返回引脚行以上可以放本体的高度 */
+const bodyDepth = (a) => Math.max(PITCH * 0.9, Math.min(...a.pins.map((p) => p.y)) - PITCH * 0.42);
+
+function artTo220(a) {
+  const d = bodyDepth(a), tab = d * 0.46, m = 4, w = a.W - m * 2, cx = a.W / 2;
+  return a.pins.map((p) => leadSVG(p.x, p.y, p.x, d - 2, 4)).join('')
+    + softShadow(m, 2, w, d - 2, 2.5)
+    + rectSVG(m, 2, w, tab + 4, 2.5, 'url(#mMetal)', 'stroke="#7d8793" stroke-width="0.9"')
+    + circleSVG(cx, 2 + tab / 2, Math.min(5.4, tab * 0.32), '#efe4ca', 'stroke="#6f7985" stroke-width="1.1"')
+    + rectSVG(m, 2 + tab, w, d - 2 - tab, 2, 'url(#mBlack)', 'stroke="#0d1014" stroke-width="0.8"')
+    + rectSVG(m + 3, tab + 4.5, w - 6, 1.4, 0.7, '#ffffff', 'opacity="0.3"');
+}
+
+function artTrimmer(a) {
+  const m = 2.5, w = a.W - m * 2, h = a.H - m * 2, r = Math.min(8, h * 0.2);
+  const cx = a.W - m - r - 5, cy = m + r + 3.5;
+  return softShadow(m, m, w, h, 3) + rectSVG(m, m, w, h, 3, 'url(#mBlue)', 'stroke="#163b78" stroke-width="0.9"')
+    + rectSVG(m + 2.4, m + 1.8, w - 4.8, 2, 1, '#ffffff', 'opacity="0.4"')
+    + rectSVG(m + 6, cy - 5, Math.max(8, w * 0.42), 9, 1.5, '#f3f7ff', 'opacity="0.92"')
+    + [0, 3.2].map((o) => rectSVG(m + 8.5, cy - 2.8 + o, Math.max(4, w * 0.42 - 5) * (o ? 0.65 : 1), 1.3, 0.6, '#5b79ad')).join('')
+    + circleSVG(cx, cy, r, 'url(#mGold)', 'stroke="#7a5716" stroke-width="0.9"')
+    + lineSVG(cx - r * 0.62, cy, cx + r * 0.62, cy, '#5f430f', 1.9, 'stroke-linecap="round"')
+    + lineSVG(cx, cy - r * 0.62, cx, cy + r * 0.62, '#5f430f', 1.9, 'stroke-linecap="round"');
+}
+
+function artPot(a) {
+  const d = bodyDepth(a), cx = a.W / 2, r = Math.min(a.W / 2 - 3, (d + 8) / 2), cy = 2 + r;
+  return a.pins.map((p) => leadSVG(p.x, p.y, cx + (p.x - cx) * 0.7, cy + r * 0.55, 3.6)).join('')
+    + roundShadow(cx, cy, r) + circleSVG(cx, cy, r, 'url(#mCan)', 'stroke="#7c8693" stroke-width="1"')
+    + circleSVG(cx, cy, r * 0.8, 'none', 'stroke="#ffffff" stroke-opacity="0.8" stroke-width="1"')
+    + circleSVG(cx, cy, r * 0.56, 'url(#mKnob)', 'stroke="#0d1014" stroke-width="0.9"')
+    + circleSVG(cx, cy, r * 0.46, 'none', 'stroke="#c3cad3" stroke-opacity="0.5" stroke-width="1.6" stroke-dasharray="1.2 1.8"')
+    + lineSVG(cx, cy, cx + r * 0.32, cy - r * 0.32, '#ffffff', 2, 'stroke-linecap="round"');
+}
+
+function artTact(a) {
+  const s0 = Math.min(a.W, a.H) - PITCH * 0.8, x = (a.W - s0) / 2, y = (a.H - s0) / 2, cx = a.W / 2, cy = a.H / 2;
+  return a.pins.map((p) => leadSVG(p.x, p.y, clamp(p.x, x + 3, x + s0 - 3), clamp(p.y, y + 3, y + s0 - 3), 3.4)).join('')
+    + softShadow(x, y, s0, s0, 4) + rectSVG(x, y, s0, s0, 4, 'url(#mMetal)', 'stroke="#7d8793" stroke-width="1"')
+    + [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => circleSVG(x + 6 + i * (s0 - 12), y + 6 + j * (s0 - 12), 2.1, '#59636f')).join('')
+    + circleSVG(cx + 0.6, cy + 1.6, s0 * 0.31, '#2a2110', 'opacity="0.35"')
+    + circleSVG(cx, cy, s0 * 0.31, 'url(#mKnob)', 'stroke="#0d1014" stroke-width="0.9"')
+    + circleSVG(cx, cy, s0 * 0.23, 'none', 'stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.2"');
+}
+
+function artDip(a) {
+  const ys = a.pins.map((p) => p.y), top = Math.min(...ys), bot = Math.max(...ys), mid = (top + bot) / 2;
+  const inset = bot - top > PITCH ? 10.5 : 4;
+  const y = top + (bot > top ? inset : -9), h = Math.max(12, bot - top - inset * 2), x = 2, w = a.W - 4;
+  const p1 = a.pins.find((p) => p.num === 1) || a.pins[0];
+  let s = a.pins.map((p) => {
+    const e = p.y < mid ? y + 2 : y + h - 2;
+    return rectSVG(p.x - 3.4, Math.min(p.y, e), 6.8, Math.abs(e - p.y), 1, 'url(#mLead)', 'stroke="#737c87" stroke-width="0.5"');
+  }).join('');
+  s += softShadow(x, y, w, h, 3) + rectSVG(x, y, w, h, 3, 'url(#mChip)', 'stroke="#11151a" stroke-width="1"');
+  s += rectSVG(x + 2.5, y + 1.8, w - 5, 1.5, 0.7, '#ffffff', 'opacity="0.22"');
+  // 缺口在 1 脚所在的短边
+  const nr = Math.min(6.5, h * 0.2), ny = y + h / 2;
+  s += `<path d="M${x} ${f(ny - nr)}A${f(nr)} ${f(nr)} 0 0 1 ${x} ${f(ny + nr)}Z" fill="#0c0f13" stroke="#5c6572" stroke-width="0.8"/>`;
+  return s + circleSVG(x + 9, p1.y > mid ? y + h - 7.5 : y + 7.5, 2.3, '#c9d1db', 'opacity="0.9"');
+}
+
+function artSeg(a) {
+  const { W, H } = a, m = 3;
+  const dw = Math.min(W * 0.42, (H - PITCH * 2) * 0.58), dh = dw * 1.72, x = (W - dw) / 2 - 3, y = (H - dh) / 2 - 3, t = Math.max(3.4, dw * 0.13);
+  const seg = (x1, y1, x2, y2, on) => lineSVG(x1, y1, x2, y2, on ? '#ff4b3e' : '#4a2a2c', t, 'stroke-linecap="round"');
+  const g = t * 0.85, my = y + dh / 2;
+  return softShadow(m, m, W - m * 2, H - m * 2, 4)
+    + rectSVG(m, m, W - m * 2, H - m * 2, 4, '#e8ebef', 'stroke="#9aa4b1" stroke-width="1"')
+    + rectSVG(m + 3.5, m + 3.5, W - m * 2 - 7, H - m * 2 - 7, 2.5, 'url(#mChip)')
+    + `<g transform="translate(${f(dh * 0.05)} 0) skewX(-6) translate(${f(y * 0.1)} 0)">`
+    + seg(x + g, y, x + dw - g, y, 1) + seg(x + dw, y + g, x + dw, my - g, 1) + seg(x + dw, my + g, x + dw, y + dh - g, 1)
+    + seg(x + g, y + dh, x + dw - g, y + dh, 1) + seg(x, my + g, x, y + dh - g, 1) + seg(x, y + g, x, my - g, 1) + seg(x + g, my, x + dw - g, my, 1)
+    + circleSVG(x + dw + t * 1.7, y + dh, t * 0.62, '#4a2a2c') + '</g>'
+    + `<path d="M${m + 3.5} ${m + 3.5}H${f(W * 0.6)}L${f(W * 0.32)} ${f(H - m - 3.5)}H${m + 3.5}Z" fill="#ffffff" opacity="0.05"/>`;
+}
+
+function artMatrix(a) {
+  const { W, H } = a, m = 3, ix = PITCH * 0.75, iy = PITCH * 0.98;
+  const sx = (W - ix * 2) / 7, sy = (H - iy * 2) / 7, r = clamp(Math.min(sx, sy) * 0.37, 1.2, 8);
+  // 8×8 点用图案式的虚线圆点画，每行只要一条线
+  const row = (i, col, n) => `<line x1="${f(ix)}" y1="${f(iy + sy * i)}" x2="${f(ix + sx * (n - 1) + 0.01)}" y2="${f(iy + sy * i)}" stroke="${col}" stroke-width="${f(r * 2)}" stroke-linecap="round" stroke-dasharray="0 ${f(sx)}"/>`;
+  let s = softShadow(m, m, W - m * 2, H - m * 2, 4)
+    + rectSVG(m, m, W - m * 2, H - m * 2, 4, 'url(#mChip)', 'stroke="#0d1014" stroke-width="1"')
+    + rectSVG(m + 2.5, m + 1.8, W - m * 2 - 5, 1.5, 0.7, '#ffffff', 'opacity="0.2"');
+  for (let i = 0; i < 8; i++) s += row(i, '#8f3a36', 8);
+  // 点亮一个笑脸，看得出是点阵
+  [[1, 2], [1, 5], [2, 2], [2, 5], [4, 1], [4, 6], [5, 2], [5, 5], [6, 3], [6, 4]].forEach(([y, x]) => {
+    s += circleSVG(ix + sx * x, iy + sy * y, r, '#ff5a4d');
   });
-  s += refLabel(c, x, y, W, H, false);
   return s;
 }
 
-function artGeneric(c, g, x, y, W, H) {
-  let s = '';
-  const inset = 2.5;
-  s += rectSVG(x + inset, y + inset, W - inset * 2, H - inset * 2, 4, '#e9edf5', 'stroke="#a7b4c7" stroke-width="1"');
-  s += rectSVG(x + inset + 2, y + inset + 2, W - inset * 2 - 4, Math.max(2, H * 0.16), 2, '#ffffff', 'opacity="0.55"');
-  if (H >= 48 && W >= 52) {
-    s += refLabel(c, x, y, W, H, true, { size: 11, fill: '#57657a' });
-  } else {
-    s += refLabel(c, x, y, W, H, false);
-  }
-  return s;
+function artHeader(a) {
+  const q = 11.2;
+  const box = (p, d, fill, extra = '') => {
+    const c = 3.4;
+    return `<path transform="translate(${f(p.x + d)} ${f(p.y + d * 2)})" d="M${-q + c} ${-q}H${q - c}L${q} ${-q + c}V${q - c}L${q - c} ${q}H${-q + c}L${-q} ${q - c}V${-q + c}Z" fill="${fill}" ${extra}/>`;
+  };
+  const xs = a.pins.map((p) => p.x), ys = a.pins.map((p) => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return a.pins.map((p) => box(p, 1.2, '#2a2110', 'opacity="0.2"')).join('')
+    + rectSVG(x - 7, y - 7, Math.max(...xs) - x + 14, Math.max(...ys) - y + 14, 2, '#1c2026')
+    + a.pins.map((p) => box(p, 0, 'url(#mBlack)', 'stroke="#0d1014" stroke-width="0.8"')
+      + rectSVG(p.x - 3.6, p.y - 3.6, 7.2, 7.2, 1, 'url(#mGold)', 'stroke="#7a5716" stroke-width="0.6"')).join('');
+}
+
+function artDipSwitch(a) {
+  const ys = a.pins.map((p) => p.y), top = Math.min(...ys), bot = Math.max(...ys);
+  const y = top + 9.5, h = Math.max(14, bot - top - 19), x = 2.5, w = a.W - 5;
+  const xs = Array.from(new Set(a.pins.map((p) => p.x)));
+  const sh = Math.min(30, h * 0.6), sy = y + (h - sh) / 2 + 2;
+  return a.pins.map((p) => leadSVG(p.x, p.y, p.x, p.y < y + h / 2 ? y + 2 : y + h - 2, 5)).join('')
+    + softShadow(x, y, w, h, 3) + rectSVG(x, y, w, h, 3, 'url(#mChip)', 'stroke="#0d1014" stroke-width="1"')
+    + rectSVG(x + 2.5, y + 1.8, w - 5, 1.5, 0.7, '#ffffff', 'opacity="0.22"')
+    + textSVG(x + 13, sy - 2.5, 'ON', { size: 6.5, weight: 700, fill: '#ffffff' })
+    + xs.map((cx, i) => rectSVG(cx - 5, sy, 10, sh, 1.6, '#0a0d11', 'stroke="#5c6572" stroke-width="0.7"')
+      + rectSVG(cx - 4, i % 2 ? sy + sh / 2 : sy + 1, 8, sh / 2 - 1, 1.3, '#f7f9fb', 'stroke="#aab2bc" stroke-width="0.6"')).join('');
+}
+
+function artTerminal(a) {
+  const m = 2, w = a.W - m * 2, h = a.H - m * 2, sy = Math.max(12, Math.min(...a.pins.map((p) => p.y)) - PITCH * 0.95);
+  return softShadow(m, m, w, h, 2.5) + rectSVG(m, m, w, h, 2.5, 'url(#mGreen)', 'stroke="#0f4e2b" stroke-width="1"')
+    + rectSVG(m + 2.5, m + 1.6, w - 5, 1.6, 0.8, '#ffffff', 'opacity="0.4"')
+    + a.pins.map((p) => rectSVG(p.x - 9, p.y - 7, 18, h + m - p.y + 5, 1.5, '#0d3f23', 'opacity="0.75"')
+      + circleSVG(p.x, sy, 8.6, '#0f4e2b') + circleSVG(p.x, sy, 7.2, 'url(#mCan)', 'stroke="#6f7985" stroke-width="0.8"')
+      + lineSVG(p.x - 4.6, sy + 1.6, p.x + 4.6, sy - 1.6, '#4b5561', 2, 'stroke-linecap="round"')).join('')
+    + a.pins.slice(1).map((p, i) => lineSVG((p.x + a.pins[i].x) / 2, m + 3, (p.x + a.pins[i].x) / 2, m + h - 3, '#0f4e2b', 1.4, 'opacity="0.6"')).join('');
+}
+
+function artGeneric(a) {
+  const m = 2.5, w = a.W - m * 2, h = a.H - m * 2;
+  return softShadow(m, m, w, h, 4) + rectSVG(m, m, w, h, 4, 'url(#mModule)', 'stroke="#8796ad" stroke-width="1"')
+    + rectSVG(m + 2, m + 1.6, w - 4, Math.min(8, h * 0.3), 2.5, 'url(#mShine)')
+    + (h > 40 && w > 40 ? rectSVG(m + 4, m + 4, w - 8, h - 8, 2.5, 'none', 'stroke="#8796ad" stroke-opacity="0.45" stroke-width="0.8"') : '');
 }
 
 function artOccupy(c, g, x, y, W, H) {
-  let s = '';
-  s += rectSVG(x + 3, y + 3, W - 6, H - 6, 5, 'url(#pcbHatch)', 'stroke="#8c9aae" stroke-width="1.3" stroke-dasharray="7 4"');
-  s += textSVG(x + W / 2, y + H / 2 - 1, c.name || '占用块', { size: Math.min(11, Math.max(8, W / 9)), weight: 600, fill: '#64748b' });
-  s += textSVG(x + W / 2, y + H / 2 + 13, `${g.w} × ${g.h} 格`, { size: 8.5, fill: '#94a3b8', mono: true });
-  return s;
+  let s = rectSVG(x + 3, y + 3, W - 6, H - 6, 5, 'url(#pcbHatch)', 'stroke="#5f79ad" stroke-width="1.4" stroke-dasharray="7 4"');
+  const size = Math.min(11, Math.max(8, W / 9));
+  s += textSVG(x + W / 2, y + H / 2 - 1, c.name || '占用块', { size, weight: 700, fill: '#3b4c70', stroke: '#eef2fb', strokeWidth: 2.4 });
+  return s + textSVG(x + W / 2, y + H / 2 + 12, `${g.w} × ${g.h} 格`, { size: 8.5, fill: '#3b4c70', stroke: '#eef2fb', strokeWidth: 2.2, mono: true });
 }
 
 /* ------------------------------ 焊盘 / 走线 ------------------------------ */
@@ -3984,18 +4272,15 @@ function pathD(pts, chamfer) {
   return d;
 }
 
-/** 焊锡线配色：默认按网络分色；state.solderColor = 'copper' 或没有网络时用铜色 */
+/** 焊锡线配色三档：multi 有网络按网络、没网络的各给一色；net 没网络的用铜色；copper 全部铜色 */
 function solderPalette(t) {
-  if (state.solderColor === 'copper' || !t.net) {
+  if (state.solderColor === 'copper' || (!t.net && state.solderColor === 'net')) {
     return { dark: '#6f3c10', base: '#b87333', light: '#dcae74', node: '#c98a4b' };
   }
-  const [h, l] = netSlot(t.net);
-  return {
-    dark: netColorDark(t.net),
-    base: netColor(t.net),
-    light: hsl(h, 80, 78),
-    node: hsl(h, l + 7)
-  };
+  if (!t.net && !looseSlots.has(t.uid)) refreshNetColors();
+  const slot = t.net ? netSlot(t.net) : looseSlots.get(t.uid) || NET_PALETTE[0];
+  const [h, s, l] = slot;
+  return { dark: slotDark(slot), base: slotColor(slot), light: hsl(h, s, 86), node: hsl(h, s, l + 7) };
 }
 
 function traceSVG(t) {
@@ -4187,38 +4472,37 @@ function renderOverlay() {
   layer.innerHTML = s;
 }
 
-/** 引脚编号：芯片（DIP）和 10 脚以上的封装常驻显示数字，方便对线 */
+const PIN_NUMBERED = new Set(['dip', 'trimmer', 'pot', 'header2', 'dipsw', 'term']);
+/** 常驻显示引脚标记的元件：带极性 / 脚名的、上面这些类型，以及 10 脚以上的封装 */
+function pinTagged(c) {
+  return !c.occupy && (PIN_NUMBERED.has(c.kind) || c.basePins.length >= 10 || c.basePins.some((p) => p.label));
+}
+
+/** 引脚标记单独一层，元件变透明时也看得清。偏移在未旋转坐标里定，再跟着元件转 */
 function pinNumbersSVG() {
   const parts = [];
   state.components.forEach((c) => {
-    if (c.occupy) return;
-    const g = compGeom(c);
-    if (!(c.kind === 'dip' || g.pins.length >= 10)) return;
-    const x0 = MX + c.x * PITCH;
-    const y0 = MY + c.y * PITCH;
+    if (!pinTagged(c)) return;
     const chip = c.kind === 'dip';
-    g.pins.forEach((p) => {
-      const cx = x0 + (p.dx + 0.5) * PITCH;
-      const cy = y0 + (p.dy + 0.5) * PITCH;
+    const outward = !chip && c.basePins.length >= 10;
+    compAbsPins(c).forEach((p, i) => {
+      const b = c.basePins[i];
       let ox = 0, oy = 0;
-      if (chip) {
-        if (p.dy === 0) oy = PITCH * 0.38;
-        else if (p.dy === g.h - 1) oy = -PITCH * 0.38;
-        else if (p.dx === 0) ox = PITCH * 0.38;
-        else if (p.dx === g.w - 1) ox = -PITCH * 0.38;
-      } else if (g.h === 1) {
-        oy = c.y > 0 ? -PITCH * 0.42 : PITCH * 0.52;
-      } else {
-        if (p.dx === 0) ox = -PITCH * 0.4;
-        else if (p.dx === g.w - 1) ox = PITCH * 0.4;
-        if (p.dy === 0) oy = -PITCH * 0.36;
-        else if (p.dy === g.h - 1) oy = PITCH * 0.44;
-      }
-      parts.push(textSVG(cx + ox, cy + oy + 2.8, String(p.num == null ? '' : p.num), {
+      const line = c.baseH === 1;
+      if (c.kind === 'header2') ox = b.dx === 0 ? -14.5 : 14.5;
+      else if (b.dy === 0) oy = outward ? -11 : 12.5;
+      else if (b.dy === c.baseH - 1) oy = outward ? 12 : -12.5;
+      else if (b.dx === 0) ox = 11;
+      else if (b.dx === c.baseW - 1) ox = -11;
+      else oy = -12;
+      for (let r = 0; r < c.rot; r += 90) [ox, oy] = [-oy, ox];
+      // 单排元件统一标在下方 / 左侧，不和上方的位号打架
+      if (line) [ox, oy] = c.rot % 180 ? [-14.5, 0] : [0, 14.5];
+      parts.push(textSVG(px(p.x) + ox, py(p.y) + oy + 3, p.label === 'COM' ? '公' : p.label, {
         size: 9, weight: 700,
-        fill: chip ? '#e8eef7' : '#3f4c5f',
-        stroke: chip ? '#1b222b' : '#f7f3e9',
-        strokeWidth: 2.4
+        fill: chip ? '#f1f5fb' : '#2f3b4e',
+        stroke: chip ? '#1b2027' : '#fbf5e6',
+        strokeWidth: 2.6
       }));
     });
   });
@@ -4402,25 +4686,13 @@ function updateStatus() {
   }
 }
 
+/** 元件库缩略图：直接用板上的同一套画法，等比缩小 */
 function libThumbSVG(def) {
-  const pad = 7;
-  const s = Math.min((54 - pad) / def.w, (40 - pad) / def.h);
-  const bx = (54 - def.w * s) / 2;
-  const by = (40 - def.h * s) / 2;
-  const chip = def.kind === 'dip' || def.kind === 'seg' || def.kind === 'matrix' || def.kind === 'header';
-  const bodyFill = chip ? '#3d4653' : '#e2d2b4';
-  const stroke = chip ? '#20262e' : '#b9a078';
-  let svg = `<svg viewBox="0 0 54 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`;
-  svg += `<rect width="54" height="40" fill="#f4efe3"/>`;
-  for (let i = 1; i < 6; i++) {
-    svg += `<line x1="${i * 9}" y1="0" x2="${i * 9}" y2="40" stroke="#e6dcc7" stroke-width="0.6"/>`;
-  }
-  svg += `<rect x="${f(bx + 1)}" y="${f(by + 1)}" width="${f(def.w * s - 2)}" height="${f(def.h * s - 2)}" rx="2.5" fill="${bodyFill}" stroke="${stroke}" stroke-width="0.9"/>`;
-  def.pins.forEach((p) => {
-    svg += `<circle cx="${f(bx + (p.dx + 0.5) * s)}" cy="${f(by + (p.dy + 0.5) * s)}" r="1.7" fill="#b87333" stroke="#7a4214" stroke-width="0.5"/>`;
-  });
-  svg += `</svg>`;
-  return svg;
+  const W = def.w * PITCH, H = def.h * PITCH, m = 5;
+  const vw = Math.max(W + m * 2, 96), vh = Math.max(H + m * 2, 48);
+  const pads = def.pins.map((p) => circleSVG((p.dx + 0.5) * PITCH, (p.dy + 0.5) * PITCH, PAD_R * 0.72, 'url(#pcbPadGrad)', 'stroke="#7f4519" stroke-width="1"')).join('');
+  const art = compArt({ kind: def.kind, baseW: def.w, baseH: def.h, basePins: def.pins });
+  return `<svg viewBox="${f((W - vw) / 2)} ${f((H - vh) / 2)} ${f(vw)} ${f(vh)}" aria-hidden="true">${art}${pads}</svg>`;
 }
 
 
@@ -4555,25 +4827,73 @@ function tryMoveComponent(c, nx, ny, nets) {
   return true;
 }
 
-function resizeHeader(c, count) {
-  if (c.kind !== 'header') return;
-  count = clamp(parseInt(count, 10) || 4, 2, 20);
-  const snap = snapshot();
-  const oldW = c.baseW, oldPins = c.basePins;
-  const pins = [];
-  for (let i = 0; i < count; i++) pins.push({ dx: i, dy: 0, num: i + 1 });
-  const nets = pinNetsMap(c);
-  c.baseW = count;
-  c.basePins = pins;
-  if (!placementValid(c, c.uid)) {
-    c.baseW = oldW;
-    c.basePins = oldPins;
-    toast('板子边缘放不下这么多针', 'error');
-    return;
+/* ------------------------------ 元件二次编辑 ------------------------------ */
+
+const compLabel = (c) => c.ref || c.name || '元件';
+
+/** 把一组元件换成新规格是否放得下；返回说明文字，空串表示可以 */
+function reshapeError(targets, def) {
+  const next = new Map(targets.map((c) => [c.uid, { ...c, baseW: def.w, baseH: def.h, basePins: def.pins }]));
+  const all = state.components.map((c) => next.get(c.uid) || c);
+  const bad = [];
+  next.forEach((c) => {
+    const r = compRect(c);
+    const where = `${compLabel(c)} 第 ${c.x + 1} 列第 ${c.y + 1} 行`;
+    if (r.x + r.w > state.cols || r.y + r.h > state.rows) bad.push(`${where}放不下（超出板边）`);
+    else {
+      const hit = all.find((o) => o.uid !== c.uid && rectsOverlap(r, compRect(o)));
+      if (hit) bad.push(`${where}被 ${compLabel(hit)} 挡住`);
+    }
+  });
+  if (!bad.length) return '';
+  return `${bad.slice(0, 3).join('；')}${bad.length > 3 ? ` 等 ${bad.length} 处` : ''}，请先挪开或改小`;
+}
+
+/** 换规格：位置、旋转不变，网络按引脚编号搬到新位置。先全部取下再写入，避免互相覆盖 */
+function reshapeComponents(targets, def) {
+  const nets = targets.map(pinNetsMap);
+  targets.forEach(removeCompPads);
+  targets.forEach((c, i) => {
+    c.baseW = def.w;
+    c.baseH = def.h;
+    c.basePins = def.pins.map((p) => ({ ...p }));
+    syncCompPads(c, nets[i]);
+  });
+}
+
+const pinsKey = (pins) => pins.map((p) => [p.num, p.dx, p.dy, p.label || ''].join()).sort().join(';');
+
+/** 保存编辑器结果。uid 为空 = 改元件库定义并更新板上同款；有 uid = 改这一个，all 时连同款和定义一起改。
+    返回错误说明，成功返回空串 */
+function applyDefEdit({ id, uid, all, def }) {
+  const inst = uid ? state.components.find((c) => c.uid === uid) : null;
+  const whole = !uid || all;
+  const targets = whole ? state.components.filter((c) => c.libId === id && !c.occupy) : [inst];
+  const err = reshapeError(targets, def);
+  if (err) return err;
+  pushUndo();
+  const old = getDef(id);
+  const holes = targets.flatMap(compAbsPins).map((p) => padKey(p.x, p.y));
+  reshapeComponents(targets, def);
+  targets.forEach((c) => { if (c === inst || !old || c.name === old.name) c.name = def.name; });
+
+  const base = LIB_BY_ID[id];
+  const custom = state.customDefs.find((d) => d.id === id);
+  if (custom) Object.assign(custom, def);
+  else if (base && whole) {
+    const same = def.name === base.name && def.w === base.w && def.h === base.h && pinsKey(def.pins) === pinsKey(base.pins);
+    if (same) delete state.libOverrides[id];
+    else state.libOverrides[id] = def;
   }
-  pushUndo(snap);
-  syncCompPads(c, nets);
+  if (placing && placing.def.id === id) placing.def = getDef(id);
+
+  const left = new Set(holes.filter((k) => !state.pads[k]));
+  const loose = state.traces.some((t) => [t.pts[0], t.pts[t.pts.length - 1]].some((p) => left.has(padKey(p.x, p.y))));
+  renderLibrary();
   afterChange();
+  const count = whole ? `，板上 ${targets.length} 个同款已同步` : '';
+  toast(`已更新「${def.name}」${count}${loose ? '。引脚挪了位置，相关走线需要重新生成或手动调整' : ''}`, 'ok', loose ? 5000 : 2600);
+  return '';
 }
 
 function setPadNet(key, net) {
@@ -4915,10 +5235,9 @@ function regenerateBoard(cols, rows) {
   const run = () => {
     const snap = snapshot();
     const bg = state.bg;
-    const defs = state.customDefs;
+    const { customDefs, libOverrides, solderColor } = state;
     state = freshState(cols, rows);
-    state.bg = bg;
-    state.customDefs = defs;
+    Object.assign(state, { bg, customDefs, libOverrides, solderColor });
     selection = null;
     draft = null;
     placing = null;
@@ -4958,7 +5277,7 @@ function clearBoard() {
 }
 
 function resetAll() {
-  askConfirm('全部重置？', '板子恢复为 30 × 20，元件、走线、底图和自定义元件都会清除。', () => {
+  askConfirm('全部重置？', '板子恢复为 30 × 20，元件、走线、底图、自定义元件和对内置元件的修改都会清除。', () => {
     const snap = snapshot();
     state = freshState(30, 20);
     selection = null;
@@ -4972,7 +5291,6 @@ function resetAll() {
     syncBoardInputs();
     renderAll();
     renderBgPanel();
-    renderInspector();
     renderNetList();
     setTool('select');
     updateCoach();
@@ -5181,77 +5499,6 @@ function exportPNG() {
   }
 }
 
-/* ------------------------------ 示例布局 ------------------------------ */
-
-function loadDemo() {
-  const run = () => {
-    const snap = snapshot();
-    const defs = state.customDefs;
-    state = freshState(30, 16);
-    state.customDefs = defs;
-    state.bg = { data: '', opacity: 0.35 };
-    selection = null;
-    draft = null;
-    placing = null;
-
-    const add = (libId, x, y, rot) => {
-      const c = makeComp(LIB_BY_ID[libId], x, y, rot || 0);
-      state.components.push(c);
-      syncCompPads(c);
-      return c;
-    };
-    const setNet = (c, pin, net) => {
-      const p = compAbsPins(c).find((q) => q.num === pin);
-      if (!p) return;
-      const k = padKey(p.x, p.y);
-      if (state.pads[k]) state.pads[k].net = net;
-    };
-
-    const U = add('dip8', 8, 6);
-    const R1 = add('resistor', 14, 6);
-    const R2 = add('resistor', 14, 9);
-    const R3 = add('resistor', 14, 12);
-    const C1 = add('cap', 22, 9);
-    const D1 = add('led', 22, 12);
-    const J1 = add('header4', 3, 3);
-
-    // NE555 无稳态多谐振荡器示例
-    setNet(U, 1, 'GND'); setNet(U, 2, 'THR'); setNet(U, 3, 'OUT'); setNet(U, 4, 'VCC');
-    setNet(U, 5, 'CTRL'); setNet(U, 6, 'THR'); setNet(U, 7, 'DIS'); setNet(U, 8, 'VCC');
-    setNet(R1, 1, 'VCC'); setNet(R1, 2, 'DIS');
-    setNet(R2, 1, 'DIS'); setNet(R2, 2, 'THR');
-    setNet(R3, 1, 'OUT'); setNet(R3, 2, 'LED_A');
-    setNet(C1, 1, 'THR'); setNet(C1, 2, 'GND');
-    setNet(D1, 1, 'LED_A'); setNet(D1, 2, 'GND');
-    setNet(J1, 1, 'VCC'); setNet(J1, 2, 'GND'); setNet(J1, 3, 'OUT');
-
-    routeAll();
-    state.viewMode = 'back';
-    state.compOpacity = 100;
-    pushUndo(snap);
-    selection = { type: 'component', uid: U.uid };
-    coachDismissed = true;
-    try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
-    zoom = 1;
-    renderAll();
-    renderInspector();
-    renderNetList();
-    renderBgPanel();
-    updateCoach();
-    syncBoardInputs();
-    scheduleSave();
-    fitZoom();
-    toast('已载入 NE555 示例，可点元件查看引脚网络', 'ok');
-  };
-
-  if (state.components.length || state.traces.length) {
-    askConfirm('载入 NE555 示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入 NE555 示例');
-  } else {
-    run();
-  }
-}
-
-
 /* ------------------------------ 设计检查 ------------------------------ */
 
 function runDesignCheck() {
@@ -5346,8 +5593,15 @@ function showDesignCheck() {
 
 /* ------------------------------ 焊锡线配色 ------------------------------ */
 
+const SOLDER_MODES = ['multi', 'net', 'copper'];
+const SOLDER_TIPS = {
+  multi: '焊锡线：多彩，有网络的按网络分色，没网络的每条一色',
+  net: '焊锡线：按网络分色，没网络的用铜色',
+  copper: '焊锡线：统一铜色'
+};
+
 function setSolderColor(mode) {
-  const next = mode === 'copper' ? 'copper' : 'net';
+  const next = SOLDER_MODES.includes(mode) ? mode : 'multi';
   if (state.solderColor === next) return;
   state.solderColor = next;
   renderScene();
@@ -5356,8 +5610,8 @@ function setSolderColor(mode) {
 }
 
 function toggleSolderColor() {
-  setSolderColor(state.solderColor === 'copper' ? 'net' : 'copper');
-  toast(state.solderColor === 'copper' ? '焊锡线：统一铜色' : '焊锡线：按网络分色（不同网络不同颜色）');
+  setSolderColor(SOLDER_MODES[(SOLDER_MODES.indexOf(state.solderColor) + 1) % SOLDER_MODES.length]);
+  toast(SOLDER_TIPS[state.solderColor]);
 }
 
 /* ------------------------------ 正面 / 背面 视图 ------------------------------ */
@@ -5516,7 +5770,6 @@ const ICON = {
 
 let ctxKey = '';
 let confirmCb = null;
-let customDraft = null;
 let pointer = { down: false, mode: null, start: null, last: null, moved: false };
 let lastFocus = null;
 
@@ -5706,48 +5959,30 @@ function updateNetDatalist() {
 
 /* ------------------------------ 元件库 ------------------------------ */
 
-function renderLibrary() {
-  const groups = new Map();
-  LIB.forEach((d) => {
-    if (!groups.has(d.group)) groups.set(d.group, []);
-    groups.get(d.group).push(d);
-  });
-  const parts = [];
-  groups.forEach((items, name) => {
-    parts.push(`<section class="lib-group"><h3>${esc(name)}</h3>`);
-    items.forEach((d) => {
-      parts.push(`<div class="lib-item">
-        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-lib="${d.id}" aria-label="放置 ${esc(d.name)}">
-          <span class="lib-thumb" aria-hidden="true">${libThumbSVG(d)}</span>
-          <span class="lib-text">
-            <strong>${esc(d.name)}</strong>
-            <em>${esc(d.spec)}</em>
-            <small>${esc(d.note)}</small>
-          </span>
-        </button>
-      </div>`);
-    });
-    parts.push('</section>');
-  });
+const LIB_GROUPS = ['基础', '半导体', '芯片', '显示', '接插件'];
 
-  if (state.customDefs.length) {
-    parts.push('<section class="lib-group"><h3>自定义</h3>');
-    state.customDefs.forEach((d) => {
-      parts.push(`<div class="lib-item">
-        <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-def="${d.id}" aria-label="放置自定义元件 ${esc(d.name)}">
-          <span class="lib-thumb" aria-hidden="true">${libThumbSVG({ ...d, kind: 'custom' })}</span>
-          <span class="lib-text">
-            <strong>${esc(d.name)}</strong>
-            <em>${d.w}×${d.h} 格 · ${d.pins.length} 脚</em>
-            <small>自定义元件</small>
-          </span>
-        </button>
-        <button class="lib-del" type="button" data-del-def="${d.id}" aria-label="删除自定义元件 ${esc(d.name)}">${ICON.trash}</button>
-      </div>`);
-    });
-    parts.push('</section>');
-  }
-  els.libList.innerHTML = parts.join('');
+function libCardHTML(d, custom) {
+  const id = esc(d.id), name = esc(d.name);
+  const changed = !custom && state.libOverrides[d.id];
+  const note = custom ? '自定义元件' : changed ? '已修改，编辑里可恢复默认' : esc(d.note);
+  return `<div class="lib-item">
+    <button class="lib-card${placing && placing.def.id === d.id ? ' is-active' : ''}" type="button" data-lib="${id}" title="${note}" aria-label="放置 ${name}">
+      <span class="lib-thumb" aria-hidden="true">${libThumbSVG(d)}</span>
+      <strong>${name}</strong>
+      <em>${esc(specText(d))}</em>
+      <small>${note}</small>
+    </button>
+    <button class="lib-act" type="button" data-edit-def="${id}" aria-label="编辑 ${name}" title="编辑尺寸 / 引脚">${ICON.pencil}</button>
+    ${custom ? `<button class="lib-act is-del" type="button" data-del-def="${id}" aria-label="删除自定义元件 ${name}" title="删除">${ICON.trash}</button>` : ''}
+  </div>`;
+}
+
+function renderLibrary() {
+  const groups = LIB_GROUPS.map((g) => [g, LIB.filter((d) => d.group === g).map((d) => libCardHTML(getDef(d.id)))]);
+  if (state.customDefs.length) groups.push(['自定义', state.customDefs.map((d) => libCardHTML(getDef(d.id), true))]);
+  document.getElementById('libNav').innerHTML = groups.map(([g]) => `<button type="button" data-group="${g}">${g}</button>`).join('');
+  els.libList.innerHTML = groups.map(([g, cards]) => `<section class="lib-group" data-group="${g}">
+    <h3>${g}<span class="pill">${cards.length}</span></h3><div class="lib-grid">${cards.join('')}</div></section>`).join('');
 }
 
 /* ------------------------------ 属性面板 ------------------------------ */
@@ -5770,7 +6005,6 @@ function renderInspector() {
         <div class="kv"><b>${state.traces.length}</b><span>走线</span></div>
         <div class="kv"><b>${collectNets().length}</b><span>网络</span></div>
       </div>
-      <button class="btn btn-outline btn-sm" type="button" data-act="demo">载入 NE555 示例</button>
     </div>`;
   } else if (selection.type === 'component') {
     const c = state.components.find((x) => x.uid === selection.uid);
@@ -5794,22 +6028,18 @@ function renderInspector() {
     html += `<div class="prop-rows">
       <div class="prop-row"><span>位置</span><b>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行</b></div>
       <div class="prop-row"><span>旋转</span><span class="btn-row"><button class="mini-btn" type="button" data-act="rotate">${ICON.rotate.replace('<svg', '<svg style="width:12px;height:12px;display:inline-block;vertical-align:-2px"')} 旋转 90°</button></span></div>
-    </div>`;
-    if (c.kind === 'header') {
-      html += `<div class="field" style="margin-top:10px">
-        <label for="headerCount">针数（2–20）</label>
-        <input id="headerCount" data-field="headerCount" type="number" min="2" max="20" value="${g.pins.length}" inputmode="numeric">
-      </div>`;
-    }
+    </div>
+    <button class="btn btn-outline btn-sm btn-block prop-edit" type="button" data-act="edit">${ICON.pencil} 编辑尺寸 / 引脚</button>`;
     if (c.occupy) {
       html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或点「生成背面走线」。</p>`;
     } else {
       html += `<div class="prop-section">
         <div class="prop-section-title"><span>引脚网络</span><span class="pill">${pins.length}</span></div>
-        <div class="pin-table">${pins.map((p) => {
+        <div class="pin-table">${pins.map((p, i) => {
           const pad = state.pads[padKey(p.x, p.y)];
+          const tag = c.basePins[i].label;
           return `<div class="pin-row">
-            <span class="pin-no">${p.num != null ? esc(p.num) : ''}</span>
+            <span class="pin-no">${esc(p.num)}${tag ? ` ${esc(tag)}` : ''}</span>
             <input class="pin-net" list="netOptions" data-pin="${p.num}" type="text" maxlength="24" value="${esc(pad ? pad.net : '')}"
               placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
           </div>`;
@@ -6044,53 +6274,171 @@ function closeDrawers() {
   if (b2) b2.setAttribute('aria-expanded', 'false');
 }
 
-/* ------------------------------ 自定义元件 ------------------------------ */
+/* ------------------------------ 元件编辑器 ------------------------------
+   新建自定义元件、改元件库定义、改板上单个元件共用一个对话框 */
 
-function customPinsSorted() {
-  if (!customDraft) return [];
-  const keys = Array.from(customDraft.pins);
-  keys.sort((a, b) => {
-    const [ax, ay] = a.split(',').map(Number);
-    const [bx, by] = b.split(',').map(Number);
-    return ay - by || ax - bx;
-  });
-  return keys.map((k, i) => {
-    const [dx, dy] = k.split(',').map(Number);
-    return { dx, dy, num: i + 1 };
-  });
+let editor = null;   // { mode:'new'|'lib'|'inst', id, uid, kind, occupy, w, h, pins: Map('dx,dy' → { num, label }) }
+
+/** 能用一个数字直接生成引脚的类型 */
+const QUICK_PINS = {
+  header: { label: '针数（2–50）', get: (e) => e.w, set: (e, n) => { e.w = n; e.h = 1; setEditorPins(linePins(n)); } },
+  header2: { label: '每排针数（2–50）', get: (e) => e.h, set: (e, n) => { e.w = 2; e.h = n; setEditorPins(pairPins(n)); } },
+  dip: { label: '每排针数（2–50）', get: (e) => e.w, set: (e, n) => { e.w = n; e.h = Math.max(2, e.h); setEditorPins(dipPins(n, e.h)); } }
+};
+
+function setEditorPins(pins) {
+  editor.pins = new Map(pins.map((p) => [padKey(p.dx, p.dy), { num: p.num, label: p.label }]));
 }
 
-function renderMiniGrid() {
-  if (!customDraft) return;
-  const { w, h } = customDraft;
-  const pins = new Map();
-  customPinsSorted().forEach((p) => pins.set(p.dx + ',' + p.dy, p.num));
+/** 新建时按从上到下、从左到右编号；修改时保留原编号，网络才能跟着引脚走 */
+function editorPins() {
+  const list = Array.from(editor.pins, ([k, p]) => {
+    const { x, y } = parseKey(k);
+    return { dx: x, dy: y, num: p.num, ...(p.label ? { label: p.label } : {}) };
+  });
+  if (editor.mode !== 'new') return list.sort((a, b) => a.num - b.num);
+  return list.sort((a, b) => a.dy - b.dy || a.dx - b.dx).map((p, i) => ({ ...p, num: i + 1 }));
+}
+
+function renderMiniGrid(focusKey) {
+  const { w, h, occupy } = editor;
+  const pins = new Map(editorPins().map((p) => [padKey(p.dx, p.dy), p]));
   els.miniGrid.style.setProperty('--w', String(w));
   const cells = [];
-  for (let y = 0; y < h; y++) {
+  for (let y = 0; y < h && !occupy; y++) {
     for (let x = 0; x < w; x++) {
-      const k = x + ',' + y;
-      const num = pins.get(k);
-      cells.push(`<button class="mini-cell" type="button" data-cell="${k}" aria-pressed="${num != null}" aria-label="第 ${x + 1} 列第 ${y + 1} 行${num != null ? '，引脚 ' + num : ''}">${num != null ? num : ''}</button>`);
+      const k = padKey(x, y), p = pins.get(k);
+      cells.push(`<button class="mini-cell" type="button" data-cell="${k}" aria-pressed="${!!p}" aria-label="第 ${x + 1} 列第 ${y + 1} 行${p ? '，引脚 ' + p.num : ''}">${p ? p.num : ''}</button>`);
     }
   }
   els.miniGrid.innerHTML = cells.join('');
   document.getElementById('cPinCount').textContent = `${pins.size} 脚`;
+  document.getElementById('cW').value = String(w);
+  document.getElementById('cH').value = String(h);
+  const quick = QUICK_PINS[editor.kind];
+  if (quick) document.getElementById('cQuick').value = String(quick.get(editor));
+  setEditorError('');
+  const cell = focusKey && els.miniGrid.querySelector(`[data-cell="${focusKey}"]`);
+  if (cell) cell.focus();
 }
 
-function openCustomDialog() {
-  customDraft = { name: '', w: 4, h: 4, pins: new Set() };
-  document.getElementById('cName').value = '';
-  document.getElementById('cW').value = '4';
-  document.getElementById('cH').value = '4';
+function setEditorError(msg) {
+  const el = document.getElementById('cError');
+  el.hidden = !msg;
+  el.textContent = msg;
+  if (msg) el.scrollIntoView({ block: 'nearest' });
+}
+
+/** target：省略 = 新建；{ id } = 元件库定义；{ uid } = 板上元件 */
+function openEditor(target = {}) {
+  const inst = target.uid ? state.components.find((c) => c.uid === target.uid) : null;
+  const id = inst ? inst.libId : target.id;
+  const def = inst ? { name: inst.name, kind: inst.kind, w: inst.baseW, h: inst.baseH, pins: inst.basePins }
+    : id ? getDef(id) : { name: '', kind: 'custom', w: 4, h: 4, pins: [] };
+  if (!def) return;
+  const mode = inst ? 'inst' : id ? 'lib' : 'new';
+  editor = { mode, id, uid: inst ? inst.uid : '', kind: def.kind, occupy: !!(inst && inst.occupy), w: def.w, h: def.h, pins: new Map() };
+  setEditorPins(def.pins);
+
+  const byId = (x) => document.getElementById(x);
+  const same = state.components.filter((c) => c.libId === id && !c.occupy).length;
+  byId('customTitle').textContent = mode === 'new' ? '自定义元件' : '编辑元件';
+  byId('customSub').textContent = mode === 'new' ? '设定占位尺寸，再点格子放引脚'
+    : inst ? `只改板上的 ${compLabel(inst)}，已填的网络按引脚编号保留`
+      : same ? `会同步更新板上 ${same} 个同款，已填的网络按引脚编号保留` : '改完后，之后放置的都用新规格';
+  byId('cName').value = def.name;
+  const quick = QUICK_PINS[def.kind];
+  byId('cQuickField').hidden = !quick;
+  if (quick) byId('cQuickLabel').textContent = quick.label;
+  byId('cPinField').hidden = editor.occupy;
+  byId('cPinHint').textContent = mode === 'new'
+    ? '点亮的格子就是引脚，编号按从上到下、从左到右自动生成。'
+    : '点格子增减引脚。保留的引脚编号不变，新引脚用最小的空号；按未旋转的方向显示。';
+  byId('cAllField').hidden = !inst || editor.occupy || (same < 2 && !LIB_BY_ID[id]);
+  byId('cAll').checked = false;
+  byId('btnCustomDefault').hidden = !LIB_BY_ID[id];
+  byId('btnCustomCreate').textContent = mode === 'new' ? '创建并放置' : '保存修改';
   renderMiniGrid();
   if (!els.customDlg.open) els.customDlg.showModal();
-  setTimeout(() => document.getElementById('cName').focus(), 60);
+  byId(isCoarse() ? 'btnCustomClose' : 'cName').focus(); // 触屏不主动弹键盘
 }
 
-function closeCustomDialog() {
+function closeEditor() {
   if (els.customDlg.open) els.customDlg.close();
-  customDraft = null;
+  editor = null;
+}
+
+function resizeEditor(w, h) {
+  const { w: oldW, h: oldH, kind, mode } = editor;
+  w = clamp(parseInt(w, 10) || 1, 1, 50);
+  h = clamp(parseInt(h, 10) || 1, 1, 50);
+  if (w === oldW && h === oldH) { renderMiniGrid(); return; }
+  if (kind === 'dip') {
+    h = Math.max(2, h);
+    Object.assign(editor, { w, h });
+    setEditorPins(dipPins(w, h));
+  } else if (kind === 'header' && w !== oldW) {
+    Object.assign(editor, { w, h });
+    setEditorPins(linePins(w));
+  } else {
+    // 贴着右边 / 下边的引脚跟着边走（电阻拉长后两脚仍在两端）；挤到一起或出界的去掉
+    const stick = mode !== 'new';
+    const next = new Map();
+    const move = (v, old, now) => (stick && old > 1 && v === old - 1 ? now - 1 : v);
+    const items = Array.from(editor.pins, ([k, p]) => {
+      const { x, y } = parseKey(k);
+      const nx = move(x, oldW, w), ny = move(y, oldH, h);
+      return { p, nx, ny, moved: nx !== x || ny !== y };
+    });
+    items.sort((a, b) => a.moved - b.moved).forEach(({ p, nx, ny }) => {
+      const k = padKey(nx, ny);
+      if (nx < w && ny < h && !next.has(k)) next.set(k, p);
+    });
+    Object.assign(editor, { w, h, pins: next });
+  }
+  renderMiniGrid();
+}
+
+function toggleEditorPin(k) {
+  if (editor.pins.has(k)) editor.pins.delete(k);
+  else editor.pins.set(k, { num: freeNum(new Set(Array.from(editor.pins.values(), (p) => p.num))) });
+  renderMiniGrid(k);
+}
+
+function submitEditor() {
+  if (!editor) return;
+  const { mode, id, uid: target, occupy, w, h } = editor;
+  const pins = editorPins();
+  if (!pins.length && !occupy) {
+    setEditorError('至少保留 1 个引脚');
+    return;
+  }
+  const name = document.getElementById('cName').value.trim().slice(0, 24) || '自定义元件';
+  const def = { name, w, h, pins };
+  if (mode === 'new') {
+    pushUndo();
+    const created = { id: uid('def'), ...def };
+    state.customDefs.push(created);
+    scheduleSave();
+    closeEditor();
+    startPlacing(getDef(created.id));
+    toast(`自定义元件「${name}」已加入元件库`, 'ok');
+    return;
+  }
+  const err = applyDefEdit({ id, uid: target, all: document.getElementById('cAll').checked, def });
+  if (err) setEditorError(err);
+  else closeEditor();
+}
+
+/** 一键还原内置元件：填回出厂规格并直接保存，放不下时留在编辑器里提示 */
+function restoreDefault() {
+  const base = editor && LIB_BY_ID[editor.id];
+  if (!base) return;
+  Object.assign(editor, { w: base.w, h: base.h });
+  setEditorPins(base.pins);
+  document.getElementById('cName').value = base.name;
+  renderMiniGrid();
+  submitEditor();
 }
 
 /* ------------------------------ 指针交互 ------------------------------ */
@@ -6532,19 +6880,7 @@ function syncRailUI() {
   }
   if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
 
-  const scText = document.getElementById('solderColorText');
-  const scDot = document.getElementById('solderColorDot');
-  const scBtn = document.getElementById('btnSolderColor');
-  if (scText) scText.textContent = state.solderColor === 'copper' ? '铜色' : '按网络';
-  if (scDot) {
-    scDot.style.background = state.solderColor === 'copper'
-      ? '#b06a2b'
-      : 'linear-gradient(135deg,#2563eb,#16a34a,#d97706)';
-  }
-  if (scBtn) {
-    scBtn.setAttribute('aria-pressed', String(state.solderColor !== 'copper'));
-    scBtn.classList.toggle('is-on', state.solderColor !== 'copper');
-  }
+  $$('[data-solder]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solder === state.solderColor)));
 
   const zt = document.getElementById('railZoomText');
   if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
@@ -6728,7 +7064,17 @@ function bindEvents() {
   });
 
   // 元件库
+  document.getElementById('libNav').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-group]');
+    const sec = b && $$('.lib-group', els.libList).find((x) => x.dataset.group === b.dataset.group);
+    if (sec) sec.scrollIntoView({ block: 'start' });
+  });
   els.libList.addEventListener('click', (e) => {
+    const edit = e.target.closest('[data-edit-def]');
+    if (edit) {
+      openEditor({ id: edit.dataset.editDef });
+      return;
+    }
     const del = e.target.closest('[data-del-def]');
     if (del) {
       e.stopPropagation();
@@ -6746,20 +7092,15 @@ function bindEvents() {
     }
     const libBtn = e.target.closest('[data-lib]');
     if (libBtn) {
-      const def = LIB_BY_ID[libBtn.dataset.lib];
+      const def = getDef(libBtn.dataset.lib);
       if (def) startPlacing(def);
-      return;
-    }
-    const defBtn = e.target.closest('[data-def]');
-    if (defBtn) {
-      const def = state.customDefs.find((d) => d.id === defBtn.dataset.def);
-      if (def) startPlacing({ ...def, kind: 'custom', prefix: 'U' });
     }
   });
 
-  document.getElementById('btnCustom').addEventListener('click', openCustomDialog);
-  document.getElementById('btnCustomClose').addEventListener('click', closeCustomDialog);
-  document.getElementById('btnCustomCancel').addEventListener('click', closeCustomDialog);
+  document.getElementById('btnCustom').addEventListener('click', () => openEditor());
+  document.getElementById('btnCustomClose').addEventListener('click', closeEditor);
+  document.getElementById('btnCustomCancel').addEventListener('click', closeEditor);
+  document.getElementById('btnCustomDefault').addEventListener('click', restoreDefault);
   document.getElementById('confirmDlg').addEventListener('click', (e) => {
     if (e.target === document.getElementById('confirmDlg')) closeConfirm();
   });
@@ -6770,59 +7111,21 @@ function bindEvents() {
     if (cb) cb();
   });
 
-  // 自定义元件表单
+  // 元件编辑器
   document.getElementById('customForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!customDraft) return;
-    const name = (document.getElementById('cName').value || '').trim() || '自定义元件';
-    const pins = customPinsSorted();
-    if (!pins.length) {
-      toast('至少点一个格子放引脚', 'error');
-      return;
-    }
-    const def = {
-      id: uid('def'),
-      name: name.slice(0, 24),
-      w: customDraft.w,
-      h: customDraft.h,
-      pins
-    };
-    pushUndo();
-    state.customDefs.push(def);
-    renderLibrary();
-    scheduleSave();
-    closeCustomDialog();
-    startPlacing({ ...def, kind: 'custom', prefix: 'U' });
-    toast(`自定义元件「${def.name}」已加入元件库`, 'ok');
+    submitEditor();
   });
-
-  document.getElementById('cW').addEventListener('change', (e) => {
-    if (!customDraft) return;
-    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
-    e.target.value = String(customDraft.w);
-    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
-      const [x, y] = k.split(',').map(Number);
-      return x < customDraft.w && y < customDraft.h;
-    }));
-    renderMiniGrid();
-  });
-  document.getElementById('cH').addEventListener('change', (e) => {
-    if (!customDraft) return;
-    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
-    e.target.value = String(customDraft.h);
-    customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
-      const [x, y] = k.split(',').map(Number);
-      return x < customDraft.w && y < customDraft.h;
-    }));
+  document.getElementById('cW').addEventListener('change', (e) => { if (editor) resizeEditor(e.target.value, editor.h); });
+  document.getElementById('cH').addEventListener('change', (e) => { if (editor) resizeEditor(editor.w, e.target.value); });
+  document.getElementById('cQuick').addEventListener('change', (e) => {
+    if (!editor || !QUICK_PINS[editor.kind]) return;
+    QUICK_PINS[editor.kind].set(editor, clamp(parseInt(e.target.value, 10) || 2, 2, 50));
     renderMiniGrid();
   });
   els.miniGrid.addEventListener('click', (e) => {
     const cell = e.target.closest('[data-cell]');
-    if (!cell || !customDraft) return;
-    const k = cell.dataset.cell;
-    if (customDraft.pins.has(k)) customDraft.pins.delete(k);
-    else customDraft.pins.add(k);
-    renderMiniGrid();
+    if (cell && editor) toggleEditorPin(cell.dataset.cell);
   });
 
   // 上下文工具条（事件委托）
@@ -6866,7 +7169,7 @@ function bindEvents() {
     if (!act) return;
     if (act.dataset.act === 'delete') deleteSelection();
     if (act.dataset.act === 'rotate') rotateSelected();
-    if (act.dataset.act === 'demo') loadDemo();
+    if (act.dataset.act === 'edit' && selection) openEditor({ uid: selection.uid });
   });
   els.inspector.addEventListener('change', (e) => {
     const el = e.target;
@@ -6880,12 +7183,6 @@ function bindEvents() {
       renderInspector();
       renderLibrary();
       scheduleSave();
-      return;
-    }
-    if (el.dataset.field === 'headerCount') {
-      if (!selection || selection.type !== 'component') return;
-      const c = state.components.find((x) => x.uid === selection.uid);
-      if (c) resizeHeader(c, el.value);
       return;
     }
     if (el.dataset.field === 'traceNet') {
@@ -6983,7 +7280,6 @@ function bindEvents() {
   document.getElementById('btnExportJson').addEventListener('click', exportJSON);
   document.getElementById('btnImportJson').addEventListener('click', () => els.jsonFile.click());
   document.getElementById('btnExportPng').addEventListener('click', exportPNG);
-  document.getElementById('btnDemo').addEventListener('click', loadDemo);
   document.getElementById('btnClear').addEventListener('click', clearBoard);
   document.getElementById('btnReset').addEventListener('click', resetAll);
   els.jsonFile.addEventListener('change', (e) => {
@@ -7002,7 +7298,12 @@ function bindEvents() {
     toast('背面视图：显示焊锡走线');
   });
 
-  document.getElementById('btnSolderColor').addEventListener('click', toggleSolderColor);
+  document.getElementById('solderSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-solder]');
+    if (!b) return;
+    setSolderColor(b.dataset.solder);
+    toast(SOLDER_TIPS[state.solderColor]);
+  });
 
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
@@ -7052,7 +7353,6 @@ function bindEvents() {
     try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
     updateCoach();
   });
-  document.getElementById('btnCoachDemo').addEventListener('click', loadDemo);
 
   // 抽屉
   document.getElementById('btnOpenLib').addEventListener('click', (e) => openDrawer(els.panelLeft, e.currentTarget));
@@ -7209,7 +7509,7 @@ function bindEvents() {
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) {
         if (dlg === els.confirmDlg) closeConfirm();
-        else closeCustomDialog();
+        else closeEditor();
       }
     });
   });
@@ -7238,7 +7538,7 @@ function onKeyDown(e) {
   if (dialogOpen) {
     if (e.key === 'Escape') {
       if (els.confirmDlg.open) closeConfirm();
-      else if (els.customDlg.open) closeCustomDialog();
+      else if (els.customDlg.open) closeEditor();
     }
     return;
   }
@@ -7404,14 +7704,13 @@ function initApp() {
     get conflicts() { return conflictList; },
     netColorOf: (name) => netColor(name),
     placeComponent,
-    makeLib: (id) => LIB_BY_ID[id],
+    makeLib: (id) => getDef(id),
     autoRoute,
     routeAll,
     get lastRoute() { return routeAll.lastStats || null; },
     findPath,
     traceOccupancy,
     occupiedCellsSet,
-    loadDemo,
     regenerateBoard,
     addManualTrace,
     finishDraftTrace,

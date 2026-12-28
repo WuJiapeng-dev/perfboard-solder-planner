@@ -128,25 +128,73 @@ function tryMoveComponent(c, nx, ny, nets) {
   return true;
 }
 
-function resizeHeader(c, count) {
-  if (c.kind !== 'header') return;
-  count = clamp(parseInt(count, 10) || 4, 2, 20);
-  const snap = snapshot();
-  const oldW = c.baseW, oldPins = c.basePins;
-  const pins = [];
-  for (let i = 0; i < count; i++) pins.push({ dx: i, dy: 0, num: i + 1 });
-  const nets = pinNetsMap(c);
-  c.baseW = count;
-  c.basePins = pins;
-  if (!placementValid(c, c.uid)) {
-    c.baseW = oldW;
-    c.basePins = oldPins;
-    toast('板子边缘放不下这么多针', 'error');
-    return;
+/* ------------------------------ 元件二次编辑 ------------------------------ */
+
+const compLabel = (c) => c.ref || c.name || '元件';
+
+/** 把一组元件换成新规格是否放得下；返回说明文字，空串表示可以 */
+function reshapeError(targets, def) {
+  const next = new Map(targets.map((c) => [c.uid, { ...c, baseW: def.w, baseH: def.h, basePins: def.pins }]));
+  const all = state.components.map((c) => next.get(c.uid) || c);
+  const bad = [];
+  next.forEach((c) => {
+    const r = compRect(c);
+    const where = `${compLabel(c)} 第 ${c.x + 1} 列第 ${c.y + 1} 行`;
+    if (r.x + r.w > state.cols || r.y + r.h > state.rows) bad.push(`${where}放不下（超出板边）`);
+    else {
+      const hit = all.find((o) => o.uid !== c.uid && rectsOverlap(r, compRect(o)));
+      if (hit) bad.push(`${where}被 ${compLabel(hit)} 挡住`);
+    }
+  });
+  if (!bad.length) return '';
+  return `${bad.slice(0, 3).join('；')}${bad.length > 3 ? ` 等 ${bad.length} 处` : ''}，请先挪开或改小`;
+}
+
+/** 换规格：位置、旋转不变，网络按引脚编号搬到新位置。先全部取下再写入，避免互相覆盖 */
+function reshapeComponents(targets, def) {
+  const nets = targets.map(pinNetsMap);
+  targets.forEach(removeCompPads);
+  targets.forEach((c, i) => {
+    c.baseW = def.w;
+    c.baseH = def.h;
+    c.basePins = def.pins.map((p) => ({ ...p }));
+    syncCompPads(c, nets[i]);
+  });
+}
+
+const pinsKey = (pins) => pins.map((p) => [p.num, p.dx, p.dy, p.label || ''].join()).sort().join(';');
+
+/** 保存编辑器结果。uid 为空 = 改元件库定义并更新板上同款；有 uid = 改这一个，all 时连同款和定义一起改。
+    返回错误说明，成功返回空串 */
+function applyDefEdit({ id, uid, all, def }) {
+  const inst = uid ? state.components.find((c) => c.uid === uid) : null;
+  const whole = !uid || all;
+  const targets = whole ? state.components.filter((c) => c.libId === id && !c.occupy) : [inst];
+  const err = reshapeError(targets, def);
+  if (err) return err;
+  pushUndo();
+  const old = getDef(id);
+  const holes = targets.flatMap(compAbsPins).map((p) => padKey(p.x, p.y));
+  reshapeComponents(targets, def);
+  targets.forEach((c) => { if (c === inst || !old || c.name === old.name) c.name = def.name; });
+
+  const base = LIB_BY_ID[id];
+  const custom = state.customDefs.find((d) => d.id === id);
+  if (custom) Object.assign(custom, def);
+  else if (base && whole) {
+    const same = def.name === base.name && def.w === base.w && def.h === base.h && pinsKey(def.pins) === pinsKey(base.pins);
+    if (same) delete state.libOverrides[id];
+    else state.libOverrides[id] = def;
   }
-  pushUndo(snap);
-  syncCompPads(c, nets);
+  if (placing && placing.def.id === id) placing.def = getDef(id);
+
+  const left = new Set(holes.filter((k) => !state.pads[k]));
+  const loose = state.traces.some((t) => [t.pts[0], t.pts[t.pts.length - 1]].some((p) => left.has(padKey(p.x, p.y))));
+  renderLibrary();
   afterChange();
+  const count = whole ? `，板上 ${targets.length} 个同款已同步` : '';
+  toast(`已更新「${def.name}」${count}${loose ? '。引脚挪了位置，相关走线需要重新生成或手动调整' : ''}`, 'ok', loose ? 5000 : 2600);
+  return '';
 }
 
 function setPadNet(key, net) {
@@ -488,10 +536,9 @@ function regenerateBoard(cols, rows) {
   const run = () => {
     const snap = snapshot();
     const bg = state.bg;
-    const defs = state.customDefs;
+    const { customDefs, libOverrides, solderColor } = state;
     state = freshState(cols, rows);
-    state.bg = bg;
-    state.customDefs = defs;
+    Object.assign(state, { bg, customDefs, libOverrides, solderColor });
     selection = null;
     draft = null;
     placing = null;
@@ -531,7 +578,7 @@ function clearBoard() {
 }
 
 function resetAll() {
-  askConfirm('全部重置？', '板子恢复为 30 × 20，元件、走线、底图和自定义元件都会清除。', () => {
+  askConfirm('全部重置？', '板子恢复为 30 × 20，元件、走线、底图、自定义元件和对内置元件的修改都会清除。', () => {
     const snap = snapshot();
     state = freshState(30, 20);
     selection = null;
@@ -545,7 +592,6 @@ function resetAll() {
     syncBoardInputs();
     renderAll();
     renderBgPanel();
-    renderInspector();
     renderNetList();
     setTool('select');
     updateCoach();
@@ -754,77 +800,6 @@ function exportPNG() {
   }
 }
 
-/* ------------------------------ 示例布局 ------------------------------ */
-
-function loadDemo() {
-  const run = () => {
-    const snap = snapshot();
-    const defs = state.customDefs;
-    state = freshState(30, 16);
-    state.customDefs = defs;
-    state.bg = { data: '', opacity: 0.35 };
-    selection = null;
-    draft = null;
-    placing = null;
-
-    const add = (libId, x, y, rot) => {
-      const c = makeComp(LIB_BY_ID[libId], x, y, rot || 0);
-      state.components.push(c);
-      syncCompPads(c);
-      return c;
-    };
-    const setNet = (c, pin, net) => {
-      const p = compAbsPins(c).find((q) => q.num === pin);
-      if (!p) return;
-      const k = padKey(p.x, p.y);
-      if (state.pads[k]) state.pads[k].net = net;
-    };
-
-    const U = add('dip8', 8, 6);
-    const R1 = add('resistor', 14, 6);
-    const R2 = add('resistor', 14, 9);
-    const R3 = add('resistor', 14, 12);
-    const C1 = add('cap', 22, 9);
-    const D1 = add('led', 22, 12);
-    const J1 = add('header4', 3, 3);
-
-    // NE555 无稳态多谐振荡器示例
-    setNet(U, 1, 'GND'); setNet(U, 2, 'THR'); setNet(U, 3, 'OUT'); setNet(U, 4, 'VCC');
-    setNet(U, 5, 'CTRL'); setNet(U, 6, 'THR'); setNet(U, 7, 'DIS'); setNet(U, 8, 'VCC');
-    setNet(R1, 1, 'VCC'); setNet(R1, 2, 'DIS');
-    setNet(R2, 1, 'DIS'); setNet(R2, 2, 'THR');
-    setNet(R3, 1, 'OUT'); setNet(R3, 2, 'LED_A');
-    setNet(C1, 1, 'THR'); setNet(C1, 2, 'GND');
-    setNet(D1, 1, 'LED_A'); setNet(D1, 2, 'GND');
-    setNet(J1, 1, 'VCC'); setNet(J1, 2, 'GND'); setNet(J1, 3, 'OUT');
-
-    routeAll();
-    state.viewMode = 'back';
-    state.compOpacity = 100;
-    pushUndo(snap);
-    selection = { type: 'component', uid: U.uid };
-    coachDismissed = true;
-    try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
-    zoom = 1;
-    renderAll();
-    renderInspector();
-    renderNetList();
-    renderBgPanel();
-    updateCoach();
-    syncBoardInputs();
-    scheduleSave();
-    fitZoom();
-    toast('已载入 NE555 示例，可点元件查看引脚网络', 'ok');
-  };
-
-  if (state.components.length || state.traces.length) {
-    askConfirm('载入 NE555 示例？', '当前画布会被示例布局替换，可用撤销恢复。', run, '载入 NE555 示例');
-  } else {
-    run();
-  }
-}
-
-
 /* ------------------------------ 设计检查 ------------------------------ */
 
 function runDesignCheck() {
@@ -919,8 +894,15 @@ function showDesignCheck() {
 
 /* ------------------------------ 焊锡线配色 ------------------------------ */
 
+const SOLDER_MODES = ['multi', 'net', 'copper'];
+const SOLDER_TIPS = {
+  multi: '焊锡线：多彩，有网络的按网络分色，没网络的每条一色',
+  net: '焊锡线：按网络分色，没网络的用铜色',
+  copper: '焊锡线：统一铜色'
+};
+
 function setSolderColor(mode) {
-  const next = mode === 'copper' ? 'copper' : 'net';
+  const next = SOLDER_MODES.includes(mode) ? mode : 'multi';
   if (state.solderColor === next) return;
   state.solderColor = next;
   renderScene();
@@ -929,8 +911,8 @@ function setSolderColor(mode) {
 }
 
 function toggleSolderColor() {
-  setSolderColor(state.solderColor === 'copper' ? 'net' : 'copper');
-  toast(state.solderColor === 'copper' ? '焊锡线：统一铜色' : '焊锡线：按网络分色（不同网络不同颜色）');
+  setSolderColor(SOLDER_MODES[(SOLDER_MODES.indexOf(state.solderColor) + 1) % SOLDER_MODES.length]);
+  toast(SOLDER_TIPS[state.solderColor]);
 }
 
 /* ------------------------------ 正面 / 背面 视图 ------------------------------ */

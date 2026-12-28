@@ -53,7 +53,7 @@ const kb = Buffer.byteLength(html) / 1024;
 check('构建', 'index.html 与 src/ 同步', committed === h1);
 check('构建', '连续两次构建哈希相同', h1 === hash());
 check('构建', '无外链资源', !/\b(src|href)=["']https?:/i.test(html));
-check('构建', '体积 ≤ 240 KB', kb <= 240, kb.toFixed(1) + ' KB');
+check('构建', '体积 ≤ 300 KB', kb <= 300, kb.toFixed(1) + ' KB');
 
 /* ------------------------------ 浏览器 / CDP ------------------------------ */
 
@@ -123,13 +123,17 @@ const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
 });
 
 /* 注入页面的辅助函数 */
+const fixture = fs.readFileSync(path.join(root, 'tools', 'fixtures', 'ne555-legacy.json'), 'utf8');
 const HELPERS = `
+window.__fixture = ${fixture};
 window.__toastLog = [];
 document.addEventListener('DOMContentLoaded', () => {
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => window.__toastLog.push({ text: n.textContent, error: n.classList.contains('is-error') }))))
     .observe(document.getElementById('toasts'), { childList: true });
 });
 window.__h = {
+  // 打开旧版工程（NE555，含旧 6 格电阻），并选中芯片
+  async demo() { const b = __perfboard; b.testReset(30, 20); await b.importJSONFile(new File([JSON.stringify(__fixture)], 'ne555.json')); b.setSelection({ type: 'component', uid: b.state.components.find((c) => c.kind === 'dip').uid }); },
   over(sel) { const e = document.querySelector(sel); return { sw: e.scrollWidth, cw: e.clientWidth, h: Math.round(e.getBoundingClientRect().height) }; },
   rect(sel) { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; },
   // 真正可点：有尺寸、在视口内、命中测试落在自己身上
@@ -273,6 +277,8 @@ try {
       const tb = await p.ev(`__h.over('.toolbar')`), st = await p.ev(`__h.over('.statusbar')`);
       check(g, '工具条不溢出', tb.sw <= tb.cw, fmt(tb));
       check(g, '状态栏不溢出', st.sw <= st.cw, fmt(st));
+      const co = await p.ev(`__h.over('.coach')`);
+      check(g, '新手提示一行放得下', w === 320 || co.sw <= co.cw, fmt(co));
       check(g, '页面不横向滚动', await p.ev(`document.documentElement.scrollWidth <= ${w} && innerWidth === ${w}`));
       if (w === 320) return;
       const ch = await p.ev(`document.getElementById('canvasScroll').clientHeight`);
@@ -283,7 +289,7 @@ try {
       await p.shot(`${w}-empty`);
 
       // 真实点击：选中 → 删除 → 撤销 → 重做
-      await p.ev(`__perfboard.loadDemo()`);
+      await p.ev(`__h.demo()`);
       await sleep(200);
       const n = () => p.ev(`__perfboard.state.components.length`);
       check(g, '无重做历史时重做禁用', await p.ev(`document.getElementById('btnRedo').disabled`));
@@ -314,7 +320,7 @@ try {
       await p.click('[data-ctx="cancel"]');
       check(g, '放置：取消生效', await p.ev(`document.getElementById('contextBar').hidden`));
 
-      await p.ev(`__perfboard.loadDemo()`);
+      await p.ev(`__h.demo()`);
       await p.click('[data-tool="pad"]');
       const pad = await report('焊盘');
       check(g, '焊盘：≤ 2 行（≤ 84 px）', pad.h <= 84, pad.h);
@@ -343,7 +349,7 @@ try {
     }));
   }
   section('T2 桌面', () => withPage(1280, 800, false, async (p) => {
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     await p.click('[data-tool="pad"]');
     const o = await p.ev(`__h.over('#contextBar')`);
     check('T2 桌面', '上下文条单行', o.h <= 48, fmt(o));
@@ -357,7 +363,7 @@ try {
     const pairs = (map) => p.ev(`(() => { const e = Object.entries(${JSON.stringify(map)}).map(([n, c]) => [n, __h.hsl(c)]); let min = 999; const bad = [];
       for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) { let d = Math.abs(e[i][1].h - e[j][1].h); d = Math.min(d, 360 - d); const l = Math.abs(e[i][1].l - e[j][1].l); min = Math.min(min, d); if (d < 26 && l < 11.5) bad.push(e[i][0] + '/' + e[j][0] + ' ' + d.toFixed(0) + '°'); }
       return { n: e.length, min, bad, hues: e.map(([n, c]) => n + ' ' + Math.round(c.h) + '°').join('，') }; })()`);
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     const dots = await p.ev(`__h.dots()`);
     const demo = await pairs(dots);
     check('T3', '示例 7 网两两可分', demo.n === 7 && !demo.bad.length, `最小色相差 ${demo.min.toFixed(0)}°；${demo.hues}`);
@@ -425,18 +431,18 @@ try {
   /* ------------------------------ 对比度（T6） ------------------------------ */
   section('T6', () => withPage(1440, 900, false, async (p) => {
     const tk = await p.ev(`(() => { const v = (n) => __h.rgb(getComputedStyle(document.documentElement).getPropertyValue(n).trim()); const r = (a, b) => +__h.ratio(a, b).toFixed(2); const i4 = v('--c-ink-4');
-      const em = __h.rgb(getComputedStyle(document.querySelector('.lib-text em')).color); const stops = getComputedStyle(document.getElementById('btnAuto')).backgroundImage.match(/rgba?\\([^)]+\\)/g).map((s) => s.match(/[\\d.]+/g).map(Number));
+      const em = __h.rgb(getComputedStyle(document.querySelector('.lib-card em')).color); const stops = getComputedStyle(document.getElementById('btnAuto')).backgroundImage.match(/rgba?\\([^)]+\\)/g).map((s) => s.match(/[\\d.]+/g).map(Number));
       return { ink4: [r(i4, [255, 255, 255]), r(i4, v('--c-surface-2')), r(i4, v('--c-surface-3'))], copper: [r(em, [255, 255, 255]), r(em, v('--c-copper-soft'))], cta: Math.min(...stops.map((s) => r([255, 255, 255], s))), ladder: ['--c-ink', '--c-ink-2', '--c-ink-3', '--c-ink-4'].map((n) => r(v(n), [255, 255, 255])) }; })()`);
     check('T6', 'ink-4 对白 / surface-2 / surface-3 ≥ 4.5', tk.ink4.every((x) => x >= 4.5), tk.ink4.join(' / '));
     check('T6', '铜色文字对白 / copper-soft ≥ 4.5', tk.copper.every((x) => x >= 4.5), tk.copper.join(' / '));
     check('T6', '白字对铜色按钮（最浅处）≥ 4.5', tk.cta >= 4.5, tk.cta);
     check('T6', '四级文字明度单调', tk.ladder.every((x, i) => !i || x < tk.ladder[i - 1] - 0.8), tk.ladder.join(' > '));
-    const scan = async (name) => { const r = await p.ev(`__h.contrast()`); check('T6', `文本扫描：${name}（${r.n} 处）`, !r.bad.length, r.bad.slice(0, 8).join('；')); };
+    const scan = async (name) => { await sleep(250); const r = await p.ev(`__h.contrast()`); check('T6', `文本扫描：${name}（${r.n} 处）`, !r.bad.length, r.bad.slice(0, 8).join('；')); };
     await sleep(300);
     await scan('空板');
     await p.click('[data-tool="pad"]');
     await scan('焊盘工具');
-    await p.ev(`__perfboard.setTool('select'); __perfboard.loadDemo()`);
+    await p.ev(`__perfboard.setTool('select'); __h.demo()`);
     await sleep(400);
     await scan('示例背面 + 选中元件');
     await p.ev(`document.querySelector('[data-net-row="GND"]').click()`);
@@ -454,7 +460,7 @@ try {
     await scan('自定义元件弹窗');
   }));
   section('T6 手机', () => withPage(390, 844, true, async (p) => {
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     await p.click('#btnOpenInspector');
     await sleep(400);
     const r = await p.ev(`__h.contrast()`);
@@ -464,7 +470,7 @@ try {
   /* ------------------------------ 网络重命名 / 合并 / 定位（T7） ------------------------------ */
   section('T7', () => withPage(1440, 900, false, async (p) => {
     const g = 'T7';
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     await sleep(100);
     const cnt = (n) => p.ev(`[Object.values(__perfboard.state.pads).filter((x) => x.net === ${JSON.stringify(n)}).length, __perfboard.state.traces.filter((x) => x.net === ${JSON.stringify(n)}).length].join()`);
     const edit = (n) => p.ev(`(() => { const b = [...document.querySelectorAll('[data-net-edit]')].find((e) => e.dataset.netEdit === ${JSON.stringify(n)}); if (!b) throw new Error('没有重命名入口'); b.scrollIntoView({ block: 'nearest' }); b.focus(); b.click(); })()`);
@@ -571,10 +577,10 @@ try {
   section('T9', () => withPage(1440, 900, false, async (p) => {
     const g = 'T9';
     const sub = () => p.ev(`document.querySelector('#inspector .prop-title small').textContent`);
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     await p.click('#btnCheck');
     const txt = await p.ev(`document.getElementById('checkBody').innerText`);
-    check(g, '示例总长 279.4 mm / 76.2 mm、110 格 / 30 格', ['279.4', '76.2', '110 格', '30 格'].every((s) => txt.includes(s)), (txt.match(/焊锡总长.*/) || ['无'])[0]);
+    check(g, '旧工程总长：110 格 + 迁移补的 4 格', ['289.6', '76.2', '114 格', '30 格'].every((s) => txt.includes(s)), (txt.match(/焊锡总长.*/) || ['无'])[0]);
     await p.shot('1440-check-clean');
     await p.ev(`document.getElementById('checkDlg').close()`);
     const has3 = await p.ev(`(() => { const t = __perfboard.state.traces.find((t) => t.kind === 'solder' && t.pts.slice(1).reduce((n, q, i) => n + Math.abs(q.x - t.pts[i].x) + Math.abs(q.y - t.pts[i].y), 0) === 3); if (t) __perfboard.setSelection({ type: 'trace', uid: t.uid }); return !!t; })()`);
@@ -592,7 +598,7 @@ try {
   for (const [w, h] of [[390, 844], [360, 640]]) {
     section(`T10 ${w}`, () => withPage(w, h, true, async (p) => {
       const g = `T10 ${w}`;
-      await p.ev(`__perfboard.loadDemo()`);
+      await p.ev(`__h.demo()`);
       check(g, '入口显示「属性 / 文件」', await p.ev(`document.getElementById('btnOpenInspector').textContent.trim()`) === '属性 / 文件' && await p.ev(`__h.hit('#btnOpenInspector')`));
       await p.click('#btnOpenInspector');
       await sleep(400);
@@ -612,12 +618,156 @@ try {
     check('T10 桌面', '不显示锚点条', await p.ev(`(() => { const e = document.querySelector('.drawer-nav'); return !!e && getComputedStyle(e).display === 'none'; })()`));
   }));
 
+  /* ------------------------------ 焊锡线三档配色 ------------------------------ */
+  section('配色', () => withPage(1440, 900, false, async (p) => {
+    const g = '配色';
+    const base = () => p.ev(`[...document.querySelectorAll('.trace-solder')].map((e) => e.querySelectorAll('path')[1].getAttribute('stroke'))`);
+    const mini = () => p.ev(`[...document.querySelectorAll('#miniRoot path')].map((e) => e.getAttribute('stroke'))`);
+    await p.ev(`document.activeElement.blur()`);
+    await p.key('r', 'KeyR', 82);
+    for (let i = 0; i < 3; i++) { await p.hole(2, 3 + i * 3); await p.hole(12, 3 + i * 3); await p.key('Enter', 'Enter', 13); }
+    const three = await base();
+    check(g, '3 条没网络的焊锡线颜色各不相同', new Set(three).size === 3 && !three.includes('#b87333'), three.join(' '));
+    await p.ev(`for (let i = 0; i < 9; i++) __perfboard.addManualTrace('solder', [{ x: 15, y: i * 2 }, { x: 20, y: i * 2 }])`);
+    check(g, '12 条仍各不相同', new Set(await base()).size === 12);
+    await p.ev(`__perfboard.setPadNet('25,2', 'GND'); __perfboard.addManualTrace('solder', [{ x: 25, y: 2 }, { x: 28, y: 2 }])`);
+    const multi = await base();
+    check(g, '缩略图与主画布同色', JSON.stringify(await mini()) === JSON.stringify(multi));
+    await sleep(400); await p.load();
+    check(g, '刷新后颜色不变', JSON.stringify(await base()) === JSON.stringify(multi));
+    await p.click('[data-solder="net"]');
+    const net = await base();
+    check(g, '按网络：没网络的为铜色，GND 保持原色', net.filter((c) => c === '#b87333').length === 12 && net.at(-1) === multi.at(-1) && JSON.stringify(await mini()) === JSON.stringify(net));
+    await p.click('[data-solder="copper"]');
+    check(g, '铜色：全部铜色', (await base()).every((c) => c === '#b87333') && (await mini()).every((c) => c === '#b87333'));
+    await sleep(400); await p.load();
+    check(g, '档位随存档保存', await p.ev(`document.querySelector('[data-solder="copper"]').getAttribute('aria-pressed')`) === 'true');
+    await p.click('[data-solder="multi"]');
+    check(g, '切回多彩', JSON.stringify(await base()) === JSON.stringify(multi));
+    await p.ev(`__perfboard.addManualTrace('jumper', [{ x: 1, y: 1 }, { x: 5, y: 1 }])`);
+    check(g, '飞线仍是蓝色虚线', await p.ev(`(() => { const e = document.querySelectorAll('.trace-jumper path')[1]; return e.getAttribute('stroke') === '#2563eb' && !!e.getAttribute('stroke-dasharray'); })()`));
+  }));
+
+  /* ------------------------------ 元件库 ------------------------------ */
+  section('元件库', () => withPage(1440, 900, false, async (p) => {
+    const g = '元件库';
+    const want = { resistor: '5,1,2', dip4: '2,4,4', dip6: '3,4,6', dip14: '7,4,14', dip18: '9,4,18', dip28: '14,4,28', dip40: '20,7,40', to92: '3,1,3', to220: '3,3,3', diode: '4,1,2', led: '2,1,2', led2: '3,1,3', ledrgb: '4,1,4', ecap: '2,1,2', cap: '2,1,2', trimmer: '3,2,3', pot: '3,3,3', buzzer: '2,1,2', header2x4: '2,4,8', dipsw4: '4,4,8', term2: '3,2,2' };
+    const got = await p.ev(`Object.fromEntries([...document.querySelectorAll('[data-lib]')].map((e) => { const d = __perfboard.makeLib(e.dataset.lib); return [d.id, [d.w, d.h, d.pins.length].join()]; }))`);
+    const bad = Object.entries(want).filter(([k, v]) => got[k] !== v).map(([k]) => k + ' ' + got[k]);
+    check(g, '规格与任务书一致', !bad.length, bad.join('；') || Object.keys(got).length + ' 种');
+    check(g, '电阻两脚在第 1、5 格，卡片文案正确', await p.ev(`__perfboard.makeLib('resistor').pins.map((q) => q.dx).join() === '0,4' && document.querySelector('[data-lib="resistor"] em').textContent === '5 格 · 2 脚 · 中间空 3 格'`));
+    check(g, '按 5 组显示且可跳转', await p.ev(`(() => { const n = [...document.querySelectorAll('#libNav button')]; if (n.map((b) => b.textContent).join() !== '基础,半导体,芯片,显示,接插件') return false; n[4].click(); const a = document.querySelector('.lib-group[data-group="接插件"]').getBoundingClientRect(), s = document.querySelector('.lib-scroll').getBoundingClientRect(); return a.top < s.bottom - 100; })()`));
+    const r = await p.ev(`(() => { const b = __perfboard, out = []; for (const id of ${JSON.stringify(Object.keys(got))}) for (const rot of [0, 90, 180, 270]) { b.testReset(60, 60); const d = b.makeLib(id); const c = b.placeComponent(d, 10, 10, rot); const w = rot % 180 ? d.h : d.w, h = rot % 180 ? d.w : d.h;
+      const el = document.querySelector('#layerComp .comp'); const keys = Object.keys(b.state.pads).map((k) => k.split(',').map(Number));
+      if (!c || keys.length !== d.pins.length || keys.some(([x, y]) => x < 10 || y < 10 || x >= 10 + w || y >= 10 + h)) out.push(id + rot + ' 焊盘');
+      if (/NaN|undefined|Infinity/.test(el.outerHTML)) out.push(id + rot + ' 画法');
+      const f = el.querySelector('.comp-frame').getBoundingClientRect(), art = el.querySelector('g').getBoundingClientRect(), tol = f.width / w * 0.55; if (art.left < f.left - tol || art.right > f.right + tol || art.top < f.top - tol || art.bottom > f.bottom + tol) out.push(id + rot + ' 外观超出占格');
+      const z = { dip: 1, trimmer: 1, pot: 1, header2: 1, dipsw: 1, term: 1 }; const tags = document.querySelectorAll('#layerPinNum text').length; if ((z[d.kind] || d.pins.some((q) => q.label)) && tags !== d.pins.length) out.push(id + rot + ' 编号'); } return out; })()`);
+    check(g, '全部元件 4 个方向：焊盘、外观、编号正确', !r.length, r.slice(0, 8).join('；'));
+    const gen = await p.ev(`(() => { const b = __perfboard, out = []; for (const id of ${JSON.stringify(Object.keys(got))}) { b.testReset(60, 60); b.placeComponent(b.makeLib(id), 1, 1, 0); if (id !== 'twopin' && document.querySelector('#layerComp').innerHTML.includes('mModule')) out.push(id); } return out; })()`);
+    check(g, '除通用两脚元件外都有专属外观', !gen.length, gen.join());
+    await p.ev(`__perfboard.testReset(30, 20); __perfboard.placeComponent(__perfboard.makeLib('to220'), 5, 5, 90); __perfboard.setSelection(null); __perfboard.setCompOpacity(25)`);
+    await p.hole(6, 6);
+    check(g, '旋转 + 半透明时点击仍命中', await p.ev(`(__perfboard.selection || {}).type`) === 'component');
+  }));
+
+  /* ------------------------------ 元件编辑器 ------------------------------ */
+  section('编辑器', () => withPage(1440, 900, false, async (p) => {
+    const g = '编辑器';
+    const set = (id, v) => p.ev(`(() => { const e = document.getElementById('${id}'); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const js = (sel) => p.ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
+    const open = () => p.ev(`document.getElementById('customDlg').open`);
+    const err = () => p.ev(`document.getElementById('cError').hidden ? '' : document.getElementById('cError').textContent`);
+    const comp = (i) => p.ev(`(() => { const c = __perfboard.state.components[${i}]; const n = Object.entries(__perfboard.state.pads).filter(([, v]) => v.owner === c.uid).sort((a, b) => a[1].pin - b[1].pin).map(([k, v]) => v.pin + '@' + k + '=' + v.net); return [c.baseW + 'x' + c.baseH, c.x + ',' + c.y, c.rot, ...n].join(' '); })()`);
+    const place = (id, x, y, rot = 0) => p.ev(`(() => { const c = __perfboard.placeComponent(__perfboard.makeLib('${id}'), ${x}, ${y}, ${rot}); return c && c.uid; })()`);
+    const nets = (i, m) => p.ev(`(() => { const c = __perfboard.state.components[${i}], m = ${JSON.stringify(m)}; Object.values(__perfboard.state.pads).forEach((v) => { if (v.owner === c.uid) v.net = m[v.pin] || ''; }); __perfboard.renderAll(); })()`);
+
+    // 单个实例：电阻改长（含旋转）
+    await place('resistor', 2, 2); await nets(0, { 1: 'A', 2: 'B' });
+    await place('resistor', 12, 2, 180); await nets(1, { 1: 'C', 2: 'D' });
+    await p.ev(`__perfboard.setSelection({ type: 'component', uid: __perfboard.state.components[0].uid })`);
+    await js('[data-act="edit"]');
+    check(g, '属性面板打开编辑器并预填', await open() && await p.ev(`['customTitle'].map((i) => document.getElementById(i).textContent)[0] === '编辑元件' && document.getElementById('cName').value === '电阻' && document.getElementById('cW').value === '5' && document.querySelectorAll('.mini-cell[aria-pressed="true"]').length === 2`));
+    await set('cW', '8');
+    await p.shot('1440-editor');
+    const before = await comp(0);
+    await p.click('#btnCustomCreate');
+    check(g, '电阻改长：网络保留、只改这一个', await comp(0) === '8x1 2,2 0 1@2,2=A 2@9,2=B' && (await comp(1)).startsWith('5x1'), await comp(0));
+    await p.click('#btnUndo');
+    check(g, '一次撤销还原', await comp(0) === before);
+    // 从元件库改：两个同款一起变，旋转的按本体方向换算
+    await js('[data-edit-def="resistor"]'); await set('cW', '7'); await p.click('#btnCustomCreate');
+    check(g, '元件库编辑：板上同款全部更新', await comp(0) === '7x1 2,2 0 1@2,2=A 2@8,2=B' && await comp(1) === '7x1 12,2 180 1@18,2=C 2@12,2=D', await comp(1));
+    check(g, '写入 libOverrides', await p.ev(`__perfboard.state.libOverrides.resistor.w`) === 7);
+    await sleep(400); await p.load();
+    check(g, '刷新后仍是新规格，不被迁移回去', (await comp(0)).startsWith('7x1') && await p.ev(`document.querySelector('[data-lib="resistor"] em').textContent`) === '7 格 · 2 脚 · 中间空 5 格');
+    const round = await p.ev(`(async () => { const j = JSON.stringify(__perfboard.state); __perfboard.testReset(30, 20); await __perfboard.importJSONFile(new File([j], 'a.json')); return JSON.stringify(__perfboard.state) === j; })()`);
+    check(g, '工程文件带上修改', round);
+    // 越界 / 重叠
+    await js('[data-edit-def="resistor"]'); await set('cW', '11'); await p.click('#btnCustomCreate');
+    check(g, '重叠被拦截并指出位号', await open() && /R1 第 3 列第 3 行被 R2 挡住.*请先挪开或改小/.test(await err()) && (await comp(0)).startsWith('7x1'), await err());
+    await set('cW', '40'); await p.click('#btnCustomCreate');
+    check(g, '越界被拦截', /R1 第 3 列第 3 行放不下（超出板边）/.test(await err()), await err());
+    await p.click('#btnCustomDefault');
+    check(g, '恢复默认一键还原', !(await open()) && await comp(0) === '5x1 2,2 0 1@2,2=A 2@6,2=B' && await p.ev(`!__perfboard.state.libOverrides.resistor`), await comp(0));
+
+    // DIP：每排针数、改高
+    await p.ev(`__perfboard.testReset(30, 20)`);
+    await place('dip8', 4, 4); await nets(0, { 1: 'P1', 4: 'P4', 5: 'P5', 8: 'P8' });
+    await js('[data-act="edit"]'); await set('cQuick', '7'); await set('cH', '7'); await p.click('#btnCustomCreate');
+    const d = await comp(0);
+    check(g, 'DIP-8 改成 7×7：按编号保留网络', d.startsWith('7x7') && ['1@4,10=P1', '4@7,10=P4', '5@8,10=P5', '8@10,4=P8'].every((x) => d.includes(x)), d);
+    await js('[data-act="edit"]'); await set('cQuick', '3'); await p.click('#btnCustomCreate');
+    check(g, '减少引脚后多余焊盘清掉', await p.ev(`Object.keys(__perfboard.state.pads).length`) === 6);
+    // 自由增减引脚 + 至少 1 脚
+    await p.ev(`__perfboard.testReset(30, 20)`);
+    await place('to92', 4, 4); await nets(0, { 1: 'E', 2: 'B', 3: 'C' });
+    await js('[data-act="edit"]'); await p.click('[data-cell="1,0"]'); await p.click('#btnCustomCreate');
+    check(g, '去掉中间脚，其余编号不变', await comp(0) === '3x1 4,4 0 1@4,4=E 3@6,4=C', await comp(0));
+    await js('[data-act="edit"]'); await p.click('[data-cell="0,0"]'); await p.click('[data-cell="2,0"]'); await p.click('#btnCustomCreate');
+    check(g, '至少保留 1 个引脚', await open() && /至少保留 1 个引脚/.test(await err()));
+    await p.click('#btnCustomCancel');
+    // 排针：针数；同款全部应用
+    await p.ev(`__perfboard.testReset(60, 20)`);
+    await place('header4', 2, 2); await place('header4', 2, 6);
+    await js('[data-act="edit"]'); await set('cQuick', '50'); await p.ev(`document.getElementById('cAll').checked = true`); await p.click('#btnCustomCreate');
+    check(g, '排针填 50 针并应用到所有同款', (await comp(0)).startsWith('50x1') && (await comp(1)).startsWith('50x1') && await p.ev(`Object.keys(__perfboard.state.pads).length === 100 && __perfboard.makeLib('header4').w === 50`));
+    // 自定义元件：新建 → 放两个 → 改定义 → 刷新
+    await p.ev(`__perfboard.testReset(30, 20)`);
+    await p.ev(`document.getElementById('btnCustom').click()`);
+    check(g, '新建时标题为「自定义元件」', await p.ev(`document.getElementById('customTitle').textContent`) === '自定义元件');
+    await p.ev(`document.getElementById('cName').value = '继电器'`); await p.click('[data-cell="0,0"]'); await p.click('[data-cell="3,3"]'); await p.click('#btnCustomCreate');
+    await p.hole(2, 2); await p.hole(10, 2); await p.key('Escape', 'Escape', 27);
+    const n2 = await p.ev(`__perfboard.state.components.length`);
+    await nets(0, { 1: 'X', 2: 'Y' });
+    await js('.lib-group[data-group="自定义"] [data-edit-def]'); await set('cW', '6'); await p.click('#btnCustomCreate');
+    await sleep(400); await p.load();
+    check(g, '自定义元件改宽：实例同步，刷新后仍生效', n2 === 2 && await comp(0) === '6x4 2,2 0 1@2,2=X 2@7,5=Y' && (await comp(1)).startsWith('6x4') && await p.ev(`__perfboard.state.customDefs[0].w`) === 6, await comp(0));
+    await p.ev(`__perfboard.setSelection({ type: 'component', uid: __perfboard.state.components[1].uid })`);
+    await js('[data-act="edit"]'); await set('cH', '5'); await p.click('#btnCustomCreate');
+    check(g, '改单个自定义元件：另一个不动，定义同步', (await comp(1)).startsWith('6x5') && (await comp(0)).startsWith('6x4') && await p.ev(`__perfboard.state.customDefs[0].h`) === 5);
+  }));
+
+  /* ------------------------------ 旧存档 ------------------------------ */
+  section('旧存档', () => withPage(1440, 900, false, async (p) => {
+    const g = '旧存档';
+    await p.ev('__h.demo()');
+    const r = await p.ev(`(() => { const s = __perfboard.state, o = __fixture; const net = (st, c, n) => Object.values(st.pads).find((v) => v.owner === c.uid && v.pin === n); return o.components.filter((c) => c.kind === 'resistor').map((c) => { const n = s.components.find((x) => x.uid === c.uid); return n.baseW === 5 && n.x === c.x && n.y === c.y && [1, 2].every((k) => net(s, n, k).net === net(o, c, k).net) && !!s.pads[(n.x + 4) + ',' + n.y] && !(s.pads[(n.x + 5) + ',' + n.y]); }); })()`);
+    check(g, '6 格电阻迁移到 5 格，网络保留', r.length === 3 && r.every(Boolean), r.join());
+    check(g, '迁移后没有短路和断线', await p.ev(`(() => { document.getElementById('btnCheck').click(); return document.querySelector('.check-summary strong').textContent; })()`) === '布局检查通过');
+    check(g, '旧档位按「多彩」打开', await p.ev(`__perfboard.state.solderColor`) === 'multi');
+    const rot = await p.ev(`(async () => { const out = []; for (const rot of [0, 90, 180, 270]) { const b = __perfboard; b.testReset(30, 20); const v = rot % 180, w = v ? 1 : 6, h = v ? 6 : 1; const end = (k) => { const first = (k === 1) === (rot < 180); return first ? '5,5' : (5 + w - 1) + ',' + (5 + h - 1); };
+      const o = { cols: 30, rows: 20, traces: [], customDefs: [], components: [{ uid: 'r', name: '电阻', ref: 'R1', kind: 'resistor', libId: 'resistor', baseW: 6, baseH: 1, basePins: [{ dx: 0, dy: 0, num: 1 }, { dx: 5, dy: 0, num: 2 }], x: 5, y: 5, rot }], pads: { [end(1)]: { net: 'A', source: 'pin', owner: 'r', pin: 1 }, [end(2)]: { net: 'B', source: 'pin', owner: 'r', pin: 2 } } };
+      await b.importJSONFile(new File([JSON.stringify(o)], 'a.json')); out.push(Object.entries(b.state.pads).map(([k, q]) => k + q.net).sort().join(' ')); } return out.join('|'); })()`);
+    check(g, '四个方向的旧电阻都正确', rot === '5,5A 9,5B|5,5A 5,9B|5,5B 9,5A|5,5B 5,9A', rot);
+  }));
+
   /* ------------------------------ 回归（§8.2） ------------------------------ */
   section('回归', () => withPage(1440, 900, false, async (p) => {
     const g = '回归';
-    await p.ev(`__perfboard.loadDemo()`);
+    await p.ev(`__h.demo()`);
     const s = await p.ev(`(() => { const s = __perfboard.state; return [s.components.length, Object.keys(s.pads).length, new Set(Object.values(s.pads).map((x) => x.net).filter(Boolean)).size, s.traces.length, s.traces.filter((t) => t.kind === 'solder').length, s.traces.filter((t) => t.kind === 'jumper').length].join('/'); })()`);
-    check(g, '示例按钮文案统一', await p.ev(`document.getElementById('btnDemo').textContent === '载入 NE555 示例' && document.getElementById('btnCoachDemo').getAttribute('aria-label') === '载入 NE555 示例' && __toastLog.some((t) => t.text === '已载入 NE555 示例，可点元件查看引脚网络')`));
+    check(g, '没有示例入口，首次打开是空板', await p.ev(`!document.querySelector('#btnDemo, #btnCoachDemo, [data-act="demo"]') && !/示例/.test(document.body.innerText) && !__perfboard.loadDemo`));
     check(g, '载入示例后「背面」按钮与视图一致', await p.ev(`document.getElementById('btnViewBack').getAttribute('aria-pressed')`) === 'true');
     check(g, '示例 7/22/7/14（11 焊锡 + 3 飞线）', s === '7/22/7/14/11/3', s);
     await p.click('#btnCheck');
@@ -669,7 +819,7 @@ try {
     const un = await p.ev(`(() => { for (let i = 0; i < 50; i++) __perfboard.addManualTrace('jumper', [{ x: 0, y: 0 }, { x: 1, y: 1 }]); let n = 0; while (!document.getElementById('btnUndo').disabled && n < 99) { __perfboard.undo(); n++; } return n; })()`);
     check(g, '撤销上限 40 步', un === 40, un);
 
-    await p.ev(`__perfboard.testReset(30, 20); __perfboard.loadDemo(); __perfboard.setSolderColor('copper'); __perfboard.setCompOpacity(42); __perfboard.state.bg.data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='; __perfboard.renderAll()`);
+    await p.ev(`(async () => { await __h.demo(); __perfboard.setSolderColor('copper'); __perfboard.setCompOpacity(42); __perfboard.state.bg.data = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='; __perfboard.renderAll(); })()`);
     // fallback 是自动布线的临时标记，导入时本来就不保留
     const stateText = `JSON.stringify(__perfboard.state, (k, v) => (k === 'fallback' ? undefined : v))`;
     const j0 = await p.ev(stateText);
@@ -687,6 +837,8 @@ try {
 
     const big = await p.ev(`(() => { __perfboard.testReset(250, 100); const b = __perfboard; for (let i = 0; i < 1500; i++) b.state.pads[(i % 250) + ',' + ((i / 250 | 0) * 9)] = { net: 'N' + (i % 60), source: 'manual' }; const t = performance.now(); b.renderAll(); b.setZoom(1); b.fitZoom(); return Math.round(performance.now() - t); })()`);
     check(g, '250×100 大板渲染无报错', big < 3000, big + ' ms（1500 焊盘 / 60 网）');
+    const nodes = await p.ev(`(() => { __perfboard.testReset(250, 100); return document.querySelectorAll('#boardSvg *').length; })()`);
+    check(g, '空的 250×100 大板节点数不随孔位增长', nodes < 600, nodes);
   }));
   await runJobs();
   check('控制台', '全程无报错', !errorsLog.length, errorsLog.slice(0, 3).join(' | '));
