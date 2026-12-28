@@ -102,8 +102,6 @@ function setTool(next) {
   if (placing) placing = null;
   if (drag) drag = null;
   tool = next;
-  // 焊锡走线在背面，点这个工具时自动翻到背面视图
-  if (next === 'solder' && state.viewMode === 'front') setViewMode('back');
   if (next !== 'select') {
     selection = null;
     highlightNet = null;
@@ -139,7 +137,7 @@ function startPlacing(def) {
   renderOverlay();
   renderInspector();
   closeDrawers();
-  toast(`放置「${def.name}」：在板上点一下，R 旋转，Esc 取消`);
+  toast(`放置「${def.name}」：在板上点一下，F 旋转，Esc 取消`);
 }
 
 /* ------------------------------ 上下文工具条 ------------------------------ */
@@ -1641,7 +1639,7 @@ function onKeyDown(e) {
     }
     return;
   }
-  if (e.key.toLowerCase() === 'r' && !mod) {
+  if (e.key.toLowerCase() === 'f' && !mod) {
     if (placing) {
       placing.rot = (placing.rot + 90) % 360;
       hoverGhost = null;
@@ -1678,7 +1676,7 @@ function onKeyDown(e) {
   if (e.key === '+' || e.key === '=') { setZoom(zoom * 1.1); return; }
   if (e.key === '-' || e.key === '_') { setZoom(zoom / 1.1); return; }
 
-  const map = { v: 'select', o: 'occupy', p: 'pad', s: 'solder', j: 'jumper' };
+  const map = { q: 'select', w: 'occupy', e: 'pad', r: 'solder', t: 'jumper' };
   const t = map[e.key.toLowerCase()];
   if (t) {
     setTool(t);

@@ -51,7 +51,6 @@ const SVG_CSS = `
 #boardSvg .comp:hover .comp-frame { stroke: rgba(37, 99, 235, 0.45); stroke-width: 1.4; }
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
-#boardSvg[data-view="front"] #layerSolder { display: none; }
 #boardSvg[data-view="back"] #layerWire { display: none; }
 #boardSvg .wire-link { pointer-events: none; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
@@ -523,8 +522,33 @@ function traceSVG(t) {
 
 /* ------------------------------ 正面接线示意（未布线逻辑连接） ------------------------------ */
 
+/** 这个网络的焊盘是否已经全部被焊锡走线连通 */
+function netIsRouted(n) {
+  if (n.pads.length < 2) return false;
+  const parent = new Map(n.pads.map((p) => [p.key, p.key]));
+  const find = (k) => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r);
+    while (parent.get(k) !== r) { const nx = parent.get(k); parent.set(k, r); k = nx; }
+    return r;
+  };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  state.traces.forEach((t) => {
+    if (t.kind !== 'solder') return;
+    const keys = [];
+    traceHoles(t, (x, y) => {
+      const k = padKey(x, y);
+      if (parent.has(k)) keys.push(k);
+    });
+    for (let i = 1; i < keys.length; i++) union(keys[0], keys[i]);
+  });
+  const root = find(n.pads[0].key);
+  return n.pads.every((p) => find(p.key) === root);
+}
+
 function wireLayerSVG() {
-  const nets = collectNets().filter((n) => n.pads.length >= 2);
+  // 只提示“还没连通”的网络；已经用焊锡线连好的不再画虚线
+  const nets = collectNets().filter((n) => n.pads.length >= 2 && !netIsRouted(n));
   if (!nets.length) return '';
   const parts = [];
   nets.forEach((n) => {
