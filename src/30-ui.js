@@ -547,6 +547,7 @@ function updateCoach() {
 function openDrawer(panel, btn) {
   closeDrawers();
   if (!panel) return;
+  panel.scrollTop = 0;
   panel.classList.add('is-open');
   els.scrim.hidden = false;
   lastFocus = btn || null;
@@ -1581,6 +1582,19 @@ function bindEvents() {
   document.getElementById('btnOpenInspector').addEventListener('click', (e) => openDrawer(els.panelRight, e.currentTarget));
   $$('[data-close-panel]').forEach((b) => b.addEventListener('click', closeDrawers));
   els.scrim.addEventListener('click', closeDrawers);
+
+  const nav = document.getElementById('drawerNav');
+  const navTop = (b) => document.getElementById(b.dataset.jump).offsetTop - nav.offsetHeight + 8;
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-jump]');
+    if (b) els.panelRight.scrollTop = b.dataset.jump === 'inspector' ? 0 : navTop(b);
+  });
+  els.panelRight.addEventListener('scroll', () => {
+    if (!nav.offsetHeight) return;
+    const btns = $$('[data-jump]', nav);
+    const cur = btns.filter((b, i) => !i || navTop(b) <= els.panelRight.scrollTop + 2).pop();
+    btns.forEach((b) => (b === cur ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  }, { passive: true });
 
   // 画布指针
   boardSvg.addEventListener('pointerdown', onPointerDown);

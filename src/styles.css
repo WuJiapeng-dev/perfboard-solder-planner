@@ -2041,7 +2041,8 @@ button.check-item::after {
 
 /* ============================== 响应式 ============================== */
 
-.only-narrow {
+.only-narrow,
+.drawer-nav {
   display: none;
 }
 
@@ -2150,6 +2151,38 @@ button.check-item::after {
   }
   .appbar-right {
     display: flex;
+  }
+  /* 抽屉顶部吸顶的分区导航 */
+  .drawer-nav {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    flex: 0 0 auto;
+    display: flex;
+    gap: 4px;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--c-line);
+    background: var(--c-surface);
+  }
+  .drawer-nav button {
+    flex: 1;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--c-ink-3);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .drawer-nav button[aria-current] {
+    background: var(--c-primary-soft);
+    color: var(--c-primary-2);
+  }
+  /* 末尾留白，让「文件」也能滚到导航条正下方 */
+  #paneFile {
+    min-height: calc(100vh - 84px);
+    min-height: calc(100dvh - 84px);
   }
 }
 
