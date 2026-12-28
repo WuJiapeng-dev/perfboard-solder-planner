@@ -1886,6 +1886,29 @@ svg {
   line-height: 1.5;
   color: var(--c-ink-2);
 }
+button.check-item {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  align-items: center;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur), border-color var(--dur);
+}
+button.check-item:hover {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+button.check-item::after {
+  content: "定位";
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--c-primary-2);
+  font-weight: 600;
+}
 .check-dot {
   width: 6px;
   height: 6px;

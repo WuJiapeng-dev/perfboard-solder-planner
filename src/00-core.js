@@ -198,6 +198,8 @@ let padMode = 'add';
 let padNet = '';
 let coachDismissed = false;
 let conflictList = [];
+let locateMark = null;     // 检查结果定位标记 { x, y }，纯界面状态，不进存档
+let locateTimer = null;
 
 const history = { undo: [], redo: [] };
 
@@ -444,6 +446,7 @@ function applyState(next, opts = {}) {
   hoverGhost = null;
   drag = null;
   highlightNet = null;
+  clearLocate();
   if (!opts.keepBg) { /* 保留传入 bg */ }
   if (!opts.silent) scheduleSave();
   renderAll();

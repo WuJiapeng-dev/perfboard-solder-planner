@@ -67,7 +67,8 @@ const SVG_CSS = `
 #boardSvg .vertex:active { cursor: grabbing; }
 #boardSvg text { user-select: none; }
 @keyframes pcb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { #boardSvg .conflict-ring { animation: none; } }
+#boardSvg .locate-pulse { animation: pcb-pulse 0.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #boardSvg .conflict-ring, #boardSvg .locate-pulse { animation: none; } }
 `;
 
 /* ------------------------------ 外壳 / 板面 ------------------------------ */
@@ -716,6 +717,7 @@ function renderOverlay() {
   s += ghostSVG();
   s += occupyPreviewSVG();
   s += draftSVG();
+  s += locateSVG();
   layer.innerHTML = s;
 }
 
@@ -796,6 +798,16 @@ function conflictSVG() {
       <circle cx="${f(cx)}" cy="${f(cy)}" r="10.5" fill="#dc2626" opacity="0.08"/>
     </g>`;
   }).join('');
+}
+
+/** 从检查结果跳过来时的定位标记：蓝色双环 + 十字，和红色冲突圈区分开 */
+function locateSVG() {
+  if (!locateMark) return '';
+  const cx = px(locateMark.x), cy = py(locateMark.y);
+  const ring = (r, w, cls) => `<circle class="${cls}" cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="none" stroke="#2563eb" stroke-width="${w}"/>`;
+  const ticks = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+    .map(([dx, dy]) => lineSVG(cx + dx * 15, cy + dy * 15, cx + dx * 29, cy + dy * 29, '#2563eb', 2.4, 'stroke-linecap="round"')).join('');
+  return `<g id="locateMark" pointer-events="none">${ring(15, 2.6, '')}${ring(22, 2, 'locate-pulse')}${ticks}</g>`;
 }
 
 function highlightSVG() {

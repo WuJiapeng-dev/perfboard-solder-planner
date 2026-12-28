@@ -104,6 +104,7 @@ function syncHistoryUI() {
 /* ------------------------------ 工具切换 ------------------------------ */
 
 function setTool(next) {
+  clearLocate();
   if (draft) cancelDraftTrace();
   if (placing) placing = null;
   if (drag) drag = null;
@@ -464,6 +465,31 @@ function centerOnScreenPoint(p) {
   const r = canvasScroll.getBoundingClientRect();
   canvasScroll.scrollLeft += p.x - (r.left + canvasScroll.clientWidth / 2);
   canvasScroll.scrollTop += p.y - (r.top + canvasScroll.clientHeight / 2);
+}
+
+function clearLocate() {
+  clearTimeout(locateTimer);
+  locateMark = null;
+  const el = document.getElementById('locateMark');
+  if (el) el.remove();
+}
+
+function locateHole(x, y) {
+  const p = boardToScreen(x, y);
+  if (p) centerOnScreenPoint(p);
+  clearLocate();
+  locateMark = { x, y };
+  renderOverlay();
+  locateTimer = setTimeout(clearLocate, 2400);
+  toast(`已定位：第 ${x + 1} 列 · 第 ${y + 1} 行`);
+}
+
+function locateNet(name, parts) {
+  highlightNet = name;
+  renderNetList();
+  renderOverlay();
+  revealNet(name);
+  toast(`网络 ${name} 分成 ${parts} 段，已高亮它的焊盘`);
 }
 
 /** 焊盘整体不在可视区时滚动过去；范围比可视区还大时，改为对准离中心最近的焊盘 */
@@ -1197,6 +1223,19 @@ function bindEvents() {
   document.getElementById('checkDlg').addEventListener('click', (e) => {
     if (e.target.id === 'checkDlg') e.target.close();
   });
+  // 点检查结果：关掉弹窗，跳到画布上的问题位置
+  document.getElementById('checkBody').addEventListener('click', (e) => {
+    const item = e.target.closest('button.check-item');
+    if (!item) return;
+    document.getElementById('checkDlg').close();
+    if (item.dataset.locate) {
+      const { x, y } = parseKey(item.dataset.locate);
+      locateHole(x, y);
+    } else {
+      locateNet(item.dataset.locateNet, item.dataset.parts);
+    }
+  });
+  window.addEventListener('pointerdown', () => { if (locateMark) clearLocate(); }, true);
   document.getElementById('btnUndo').addEventListener('click', undo);
   document.getElementById('btnRedo').addEventListener('click', redo);
   document.getElementById('btnDelete').addEventListener('click', deleteSelection);

@@ -1896,6 +1896,29 @@ svg {
   line-height: 1.5;
   color: var(--c-ink-2);
 }
+button.check-item {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  align-items: center;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur), border-color var(--dur);
+}
+button.check-item:hover {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+button.check-item::after {
+  content: "定位";
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--c-primary-2);
+  font-weight: 600;
+}
 .check-dot {
   width: 6px;
   height: 6px;
@@ -2931,6 +2954,8 @@ let padMode = 'add';
 let padNet = '';
 let coachDismissed = false;
 let conflictList = [];
+let locateMark = null;     // 检查结果定位标记 { x, y }，纯界面状态，不进存档
+let locateTimer = null;
 
 const history = { undo: [], redo: [] };
 
@@ -3177,6 +3202,7 @@ function applyState(next, opts = {}) {
   hoverGhost = null;
   drag = null;
   highlightNet = null;
+  clearLocate();
   if (!opts.keepBg) { /* 保留传入 bg */ }
   if (!opts.silent) scheduleSave();
   renderAll();
@@ -3471,7 +3497,8 @@ const SVG_CSS = `
 #boardSvg .vertex:active { cursor: grabbing; }
 #boardSvg text { user-select: none; }
 @keyframes pcb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { #boardSvg .conflict-ring { animation: none; } }
+#boardSvg .locate-pulse { animation: pcb-pulse 0.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #boardSvg .conflict-ring, #boardSvg .locate-pulse { animation: none; } }
 `;
 
 /* ------------------------------ 外壳 / 板面 ------------------------------ */
@@ -4120,6 +4147,7 @@ function renderOverlay() {
   s += ghostSVG();
   s += occupyPreviewSVG();
   s += draftSVG();
+  s += locateSVG();
   layer.innerHTML = s;
 }
 
@@ -4200,6 +4228,16 @@ function conflictSVG() {
       <circle cx="${f(cx)}" cy="${f(cy)}" r="10.5" fill="#dc2626" opacity="0.08"/>
     </g>`;
   }).join('');
+}
+
+/** 从检查结果跳过来时的定位标记：蓝色双环 + 十字，和红色冲突圈区分开 */
+function locateSVG() {
+  if (!locateMark) return '';
+  const cx = px(locateMark.x), cy = py(locateMark.y);
+  const ring = (r, w, cls) => `<circle class="${cls}" cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="none" stroke="#2563eb" stroke-width="${w}"/>`;
+  const ticks = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+    .map(([dx, dy]) => lineSVG(cx + dx * 15, cy + dy * 15, cx + dx * 29, cy + dy * 29, '#2563eb', 2.4, 'stroke-linecap="round"')).join('');
+  return `<g id="locateMark" pointer-events="none">${ring(15, 2.6, '')}${ring(22, 2, 'locate-pulse')}${ticks}</g>`;
 }
 
 function highlightSVG() {
@@ -5245,6 +5283,7 @@ function runDesignCheck() {
 }
 
 function showDesignCheck() {
+  clearLocate();
   const r = runDesignCheck();
   const body = document.getElementById('checkBody');
   if (!body) return;
@@ -5266,13 +5305,13 @@ function showDesignCheck() {
   if (r.conflicts.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>走线短路</span><span class="pill">${r.conflicts.length}</span></div>
       <div class="check-list">${r.conflicts.slice(0, 12).map((c) =>
-        `<div class="check-item"><span class="check-dot is-bad"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</div>`
+        `<button class="check-item" type="button" data-locate="${padKey(c.x, c.y)}" title="在画布上定位"><span class="check-dot is-bad"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</button>`
       ).join('')}${r.conflicts.length > 12 ? `<div class="check-item">还有 ${r.conflicts.length - 12} 处…</div>` : ''}</div></div>`;
   }
   if (r.unconnected.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>未连通网络</span><span class="pill">${r.unconnected.length}</span></div>
       <div class="check-list">${r.unconnected.map((n) =>
-        `<div class="check-item"><span class="check-dot is-warn"></span><b>${esc(n.name)}</b> · ${n.pads} 个焊盘分成 ${n.parts} 段</div>`
+        `<button class="check-item" type="button" data-locate-net="${esc(n.name)}" data-parts="${n.parts}" title="在画布上定位"><span class="check-dot is-warn"></span><b>${esc(n.name)}</b> · ${n.pads} 个焊盘分成 ${n.parts} 段</button>`
       ).join('')}</div>
       <p class="pane-hint">可以点「生成背面走线」按网络补全，或手动用焊锡线 / 飞线连接。</p></div>`;
   }
@@ -5519,6 +5558,7 @@ function syncHistoryUI() {
 /* ------------------------------ 工具切换 ------------------------------ */
 
 function setTool(next) {
+  clearLocate();
   if (draft) cancelDraftTrace();
   if (placing) placing = null;
   if (drag) drag = null;
@@ -5879,6 +5919,31 @@ function centerOnScreenPoint(p) {
   const r = canvasScroll.getBoundingClientRect();
   canvasScroll.scrollLeft += p.x - (r.left + canvasScroll.clientWidth / 2);
   canvasScroll.scrollTop += p.y - (r.top + canvasScroll.clientHeight / 2);
+}
+
+function clearLocate() {
+  clearTimeout(locateTimer);
+  locateMark = null;
+  const el = document.getElementById('locateMark');
+  if (el) el.remove();
+}
+
+function locateHole(x, y) {
+  const p = boardToScreen(x, y);
+  if (p) centerOnScreenPoint(p);
+  clearLocate();
+  locateMark = { x, y };
+  renderOverlay();
+  locateTimer = setTimeout(clearLocate, 2400);
+  toast(`已定位：第 ${x + 1} 列 · 第 ${y + 1} 行`);
+}
+
+function locateNet(name, parts) {
+  highlightNet = name;
+  renderNetList();
+  renderOverlay();
+  revealNet(name);
+  toast(`网络 ${name} 分成 ${parts} 段，已高亮它的焊盘`);
 }
 
 /** 焊盘整体不在可视区时滚动过去；范围比可视区还大时，改为对准离中心最近的焊盘 */
@@ -6612,6 +6677,19 @@ function bindEvents() {
   document.getElementById('checkDlg').addEventListener('click', (e) => {
     if (e.target.id === 'checkDlg') e.target.close();
   });
+  // 点检查结果：关掉弹窗，跳到画布上的问题位置
+  document.getElementById('checkBody').addEventListener('click', (e) => {
+    const item = e.target.closest('button.check-item');
+    if (!item) return;
+    document.getElementById('checkDlg').close();
+    if (item.dataset.locate) {
+      const { x, y } = parseKey(item.dataset.locate);
+      locateHole(x, y);
+    } else {
+      locateNet(item.dataset.locateNet, item.dataset.parts);
+    }
+  });
+  window.addEventListener('pointerdown', () => { if (locateMark) clearLocate(); }, true);
   document.getElementById('btnUndo').addEventListener('click', undo);
   document.getElementById('btnRedo').addEventListener('click', redo);
   document.getElementById('btnDelete').addEventListener('click', deleteSelection);

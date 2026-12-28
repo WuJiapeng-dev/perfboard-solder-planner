@@ -892,6 +892,7 @@ function runDesignCheck() {
 }
 
 function showDesignCheck() {
+  clearLocate();
   const r = runDesignCheck();
   const body = document.getElementById('checkBody');
   if (!body) return;
@@ -913,13 +914,13 @@ function showDesignCheck() {
   if (r.conflicts.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>走线短路</span><span class="pill">${r.conflicts.length}</span></div>
       <div class="check-list">${r.conflicts.slice(0, 12).map((c) =>
-        `<div class="check-item"><span class="check-dot is-bad"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</div>`
+        `<button class="check-item" type="button" data-locate="${padKey(c.x, c.y)}" title="在画布上定位"><span class="check-dot is-bad"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</button>`
       ).join('')}${r.conflicts.length > 12 ? `<div class="check-item">还有 ${r.conflicts.length - 12} 处…</div>` : ''}</div></div>`;
   }
   if (r.unconnected.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>未连通网络</span><span class="pill">${r.unconnected.length}</span></div>
       <div class="check-list">${r.unconnected.map((n) =>
-        `<div class="check-item"><span class="check-dot is-warn"></span><b>${esc(n.name)}</b> · ${n.pads} 个焊盘分成 ${n.parts} 段</div>`
+        `<button class="check-item" type="button" data-locate-net="${esc(n.name)}" data-parts="${n.parts}" title="在画布上定位"><span class="check-dot is-warn"></span><b>${esc(n.name)}</b> · ${n.pads} 个焊盘分成 ${n.parts} 段</button>`
       ).join('')}</div>
       <p class="pane-hint">可以点「生成背面走线」按网络补全，或手动用焊锡线 / 飞线连接。</p></div>`;
   }
