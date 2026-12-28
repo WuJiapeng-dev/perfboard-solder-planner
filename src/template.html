@@ -99,9 +99,9 @@
 
       <span class="tb-sep" aria-hidden="true"></span>
 
-      <button class="btn btn-copper" id="btnAuto" type="button" title="按网络名自动生成曼哈顿走线">
+      <button class="btn btn-copper" id="btnAuto" type="button" title="按焊盘网络生成背面的焊锡走线（自动布线），生成后切到背面视图">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"/><path d="M18.5 15l.8 2.1 2.2.9-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.9.8-2.1z"/></svg>
-        自动连线
+        生成背面走线
       </button>
 
       <div class="tb-spacer"></div>
@@ -195,6 +195,10 @@
       <span class="stat-info" id="statPads">0 个焊盘</span>
       <span class="stat-conflict" id="statConflict" hidden></span>
       <span class="tb-spacer"></span>
+      <div class="view-switch" role="group" aria-label="视图切换">
+        <button type="button" class="vs-btn" id="btnViewFront" aria-pressed="true" title="正面俯视接线图：看元件和该连的线">正面</button>
+        <button type="button" class="vs-btn" id="btnViewBack" aria-pressed="false" title="背面焊锡走线：看焊锡线怎么走">背面</button>
+      </div>
       <button class="btn btn-ghost btn-xs stat-optional" id="btnGhost" type="button" aria-pressed="false" title="点击切换元件不透明度，透过元件看清焊盘与走线">元件 100%</button>
       <button class="btn btn-ghost btn-xs stat-optional" id="btnSideRail" type="button" aria-pressed="true" title="显示 / 隐藏侧板（整板预览与底板图）">侧板</button>
       <div class="zoom-group" role="group" aria-label="缩放">
@@ -250,15 +254,15 @@
     <section class="pane" aria-labelledby="fileTitle">
       <h3 class="pane-title" id="fileTitle">文件与数据</h3>
       <div class="file-grid">
-        <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">导出 JSON</button>
-        <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">导入 JSON</button>
+        <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">保存工程文件</button>
+        <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">打开工程文件</button>
         <button class="btn btn-outline btn-sm" id="btnExportPng" type="button">导出 PNG</button>
         <button class="btn btn-outline btn-sm" id="btnDemo" type="button">载入示例</button>
         <button class="btn btn-danger-soft btn-sm" id="btnClear" type="button">清空画布</button>
         <button class="btn btn-danger-soft btn-sm" id="btnReset" type="button">全部重置</button>
       </div>
       <input class="visually-hidden" type="file" id="jsonFile" accept="application/json,.json">
-      <p class="pane-hint">布局自动保存在本机浏览器（localStorage），刷新不丢。导出 JSON 可备份或换设备。</p>
+      <p class="pane-hint">布局自动保存在本机浏览器（localStorage），刷新不丢。「保存工程文件」会下载一个 .json 文件，可以备份、发给别人；对方点「打开工程文件」，或把 .json 拖进页面，就能看 / 继续改。</p>
     </section>
 
     <div class="panel-foot">纯本地离线运行 · 无任何外部依赖</div>
@@ -286,11 +290,11 @@
       <div class="field-row">
         <div class="field">
           <label for="cW">占宽（列）</label>
-          <input id="cW" type="number" min="1" max="20" value="4" inputmode="numeric">
+          <input id="cW" type="number" min="1" max="50" value="4" inputmode="numeric">
         </div>
         <div class="field">
           <label for="cH">占高（行）</label>
-          <input id="cH" type="number" min="1" max="20" value="4" inputmode="numeric">
+          <input id="cH" type="number" min="1" max="50" value="4" inputmode="numeric">
         </div>
       </div>
       <div class="field">

@@ -39,6 +39,7 @@ function initApp() {
   }
   toggleSideRail(railOpen);
   syncRailUI();
+  applyViewUI();
 
   setSaveUI(saveStateLabel === 'error' ? 'error' : 'saved');
 
@@ -98,7 +99,7 @@ function initApp() {
       syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
       renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
       renderContextBar(true); syncHistoryUI();
-      resetMiniView(); syncRailUI();
+      resetMiniView(); syncRailUI(); applyViewUI();
       fitZoom();
     },
     setSelection(sel) {
@@ -107,6 +108,8 @@ function initApp() {
       renderInspector();
       syncHistoryUI();
     },
+    setViewMode,
+    applyViewUI,
     setCompOpacity,
     cycleCompOpacity,
     setSideBg,
@@ -118,6 +121,7 @@ function initApp() {
     insertTraceVertex,
     removeTraceVertex,
     exportJSON,
+    importJSONFile,
     exportPNG,
     compressImageFile,
     useImageFile

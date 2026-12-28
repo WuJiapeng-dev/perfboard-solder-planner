@@ -1101,7 +1101,17 @@ svg {
     display: none;
   }
   .statusbar {
-    gap: 8px;
+    gap: 5px;
+    padding: 4px 8px;
+  }
+  .statusbar .btn-xs {
+    padding: 0 6px;
+  }
+  .statusbar .vs-btn {
+    padding: 0 6px;
+  }
+  .statusbar .zoom-value {
+    min-width: 38px;
   }
 }
 
@@ -1110,7 +1120,17 @@ svg {
     display: none;
   }
   .statusbar {
-    gap: 8px;
+    gap: 5px;
+    padding: 4px 8px;
+  }
+  .statusbar .btn-xs {
+    padding: 0 6px;
+  }
+  .statusbar .vs-btn {
+    padding: 0 6px;
+  }
+  .statusbar .zoom-value {
+    min-width: 38px;
   }
 }
 
@@ -1137,6 +1157,38 @@ svg {
   background: var(--c-primary-soft);
   border-color: var(--c-primary-line);
   color: var(--c-primary-2);
+}
+
+.view-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--c-line);
+  border-radius: 9px;
+  background: var(--c-surface-2);
+}
+.vs-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-ink-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur);
+}
+.vs-btn:hover {
+  color: var(--c-primary-2);
+}
+.vs-btn[aria-pressed="true"] {
+  background: var(--c-primary);
+  color: #fff;
+}
+.vs-btn:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 1px;
 }
 
 .zoom-group {
@@ -1809,6 +1861,8 @@ svg {
 .check-dot.is-warn { background: var(--c-warn); }
 
 .mini-grid-wrap {
+  max-height: 320px;
+  overflow: auto;
   padding: 10px;
   border: 1px solid var(--c-line);
   border-radius: 10px;
@@ -2232,9 +2286,9 @@ svg {
 
       <span class="tb-sep" aria-hidden="true"></span>
 
-      <button class="btn btn-copper" id="btnAuto" type="button" title="按网络名自动生成曼哈顿走线">
+      <button class="btn btn-copper" id="btnAuto" type="button" title="按焊盘网络生成背面的焊锡走线（自动布线），生成后切到背面视图">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"/><path d="M18.5 15l.8 2.1 2.2.9-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.9.8-2.1z"/></svg>
-        自动连线
+        生成背面走线
       </button>
 
       <div class="tb-spacer"></div>
@@ -2328,6 +2382,10 @@ svg {
       <span class="stat-info" id="statPads">0 个焊盘</span>
       <span class="stat-conflict" id="statConflict" hidden></span>
       <span class="tb-spacer"></span>
+      <div class="view-switch" role="group" aria-label="视图切换">
+        <button type="button" class="vs-btn" id="btnViewFront" aria-pressed="true" title="正面俯视接线图：看元件和该连的线">正面</button>
+        <button type="button" class="vs-btn" id="btnViewBack" aria-pressed="false" title="背面焊锡走线：看焊锡线怎么走">背面</button>
+      </div>
       <button class="btn btn-ghost btn-xs stat-optional" id="btnGhost" type="button" aria-pressed="false" title="点击切换元件不透明度，透过元件看清焊盘与走线">元件 100%</button>
       <button class="btn btn-ghost btn-xs stat-optional" id="btnSideRail" type="button" aria-pressed="true" title="显示 / 隐藏侧板（整板预览与底板图）">侧板</button>
       <div class="zoom-group" role="group" aria-label="缩放">
@@ -2383,15 +2441,15 @@ svg {
     <section class="pane" aria-labelledby="fileTitle">
       <h3 class="pane-title" id="fileTitle">文件与数据</h3>
       <div class="file-grid">
-        <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">导出 JSON</button>
-        <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">导入 JSON</button>
+        <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">保存工程文件</button>
+        <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">打开工程文件</button>
         <button class="btn btn-outline btn-sm" id="btnExportPng" type="button">导出 PNG</button>
         <button class="btn btn-outline btn-sm" id="btnDemo" type="button">载入示例</button>
         <button class="btn btn-danger-soft btn-sm" id="btnClear" type="button">清空画布</button>
         <button class="btn btn-danger-soft btn-sm" id="btnReset" type="button">全部重置</button>
       </div>
       <input class="visually-hidden" type="file" id="jsonFile" accept="application/json,.json">
-      <p class="pane-hint">布局自动保存在本机浏览器（localStorage），刷新不丢。导出 JSON 可备份或换设备。</p>
+      <p class="pane-hint">布局自动保存在本机浏览器（localStorage），刷新不丢。「保存工程文件」会下载一个 .json 文件，可以备份、发给别人；对方点「打开工程文件」，或把 .json 拖进页面，就能看 / 继续改。</p>
     </section>
 
     <div class="panel-foot">纯本地离线运行 · 无任何外部依赖</div>
@@ -2419,11 +2477,11 @@ svg {
       <div class="field-row">
         <div class="field">
           <label for="cW">占宽（列）</label>
-          <input id="cW" type="number" min="1" max="20" value="4" inputmode="numeric">
+          <input id="cW" type="number" min="1" max="50" value="4" inputmode="numeric">
         </div>
         <div class="field">
           <label for="cH">占高（行）</label>
-          <input id="cH" type="number" min="1" max="20" value="4" inputmode="numeric">
+          <input id="cH" type="number" min="1" max="50" value="4" inputmode="numeric">
         </div>
       </div>
       <div class="field">
@@ -2627,7 +2685,8 @@ function freshState(cols = 30, rows = 20) {
     customDefs: [],
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
-    sideBg: true        // 侧板是否叠加底板图
+    sideBg: true,       // 侧板是否叠加底板图
+    viewMode: 'front'   // front = 正面俯视接线图 / back = 背面焊锡走线
   };
 }
 
@@ -2696,12 +2755,11 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
-
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
       if (!d || typeof d !== 'object') return null;
-      const w = clamp(parseInt(d.w, 10) || 1, 1, 20);
-      const h = clamp(parseInt(d.h, 10) || 1, 1, 20);
+      const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
+      const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
       const pins = Array.isArray(d.pins) ? d.pins.filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy) && p.dx >= 0 && p.dx < w && p.dy >= 0 && p.dy < h).map((p) => ({ dx: p.dx | 0, dy: p.dy | 0 })) : [];
       return {
         id: String(d.id || uid('def')),
@@ -2778,6 +2836,11 @@ function normalizeState(raw) {
     if (!out.bg.data) out.bg.opacity = 0.35;
   }
 
+  // 旧存档没有 viewMode：已有走线就按背面打开，否则正面
+  out.viewMode = raw.viewMode === 'front' || raw.viewMode === 'back'
+    ? raw.viewMode
+    : (out.traces.length ? 'back' : 'front');
+
   return out;
 }
 
@@ -2842,6 +2905,7 @@ function applyState(next, opts = {}) {
   if (typeof renderContextBar === 'function') renderContextBar(true);
   if (typeof updateCoach === 'function') updateCoach();
   if (typeof syncRailUI === 'function') syncRailUI();
+  if (typeof applyViewUI === 'function') applyViewUI();
   syncHistoryUI();
 }
 
@@ -3107,6 +3171,9 @@ const SVG_CSS = `
 #boardSvg .comp:hover .comp-frame { stroke: rgba(37, 99, 235, 0.45); stroke-width: 1.4; }
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
+#boardSvg[data-view="front"] #layerSolder { display: none; }
+#boardSvg[data-view="back"] #layerWire { display: none; }
+#boardSvg .wire-link { pointer-events: none; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
 #boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg[data-tool="select"] .comp { cursor: move; }
@@ -3132,6 +3199,7 @@ function buildShell() {
     ${boardLayerSVG()}
     <g id="layerSolder"></g>
     <g id="layerComp"></g>
+    <g id="layerWire"></g>
     <g id="layerPad"></g>
     <g id="layerJumper"></g>
     <g id="layerOverlay"></g>
@@ -3229,6 +3297,10 @@ function renderScene() {
   padLayer.innerHTML = padsSVG();
   solderLayer.innerHTML = state.traces.filter((t) => t.kind === 'solder').map(traceSVG).join('');
   jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
+  const svgEl = document.getElementById('boardSvg');
+  if (svgEl) svgEl.dataset.view = state.viewMode === 'front' ? 'front' : 'back';
+  const wireLayer = document.getElementById('layerWire');
+  if (wireLayer) wireLayer.innerHTML = state.viewMode === 'front' ? wireLayerSVG() : '';
   applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
@@ -3567,6 +3639,24 @@ function traceSVG(t) {
   });
   s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
   return s;
+}
+
+/* ------------------------------ 正面接线示意（未布线逻辑连接） ------------------------------ */
+
+function wireLayerSVG() {
+  const nets = collectNets().filter((n) => n.pads.length >= 2);
+  if (!nets.length) return '';
+  const parts = [];
+  nets.forEach((n) => {
+    const col = netColor(n.name);
+    mstEdges(n.pads).forEach(([a, b]) => {
+      parts.push(`<line class="wire-link" x1="${f(px(a.x))}" y1="${f(py(a.y))}" x2="${f(px(b.x))}" y2="${f(py(b.y))}" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 6" opacity="0.9"/>`);
+    });
+    n.pads.forEach((p) => {
+      parts.push(`<circle class="wire-link" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.6" fill="${col}" stroke="#ffffff" stroke-width="1.2"/>`);
+    });
+  });
+  return parts.join('');
 }
 
 /* ------------------------------ 侧板缩略图 ------------------------------ */
@@ -4359,7 +4449,8 @@ function autoRoute() {
   afterChange();
   if (stats.made || stats.jumpers) {
     const extra = stats.jumpers ? `、${stats.jumpers} 条飞线跨接` : '';
-    toast(`已按网络生成 ${stats.made} 条焊锡走线${extra}`, 'ok');
+    toast(`已生成 ${stats.made} 条背面焊锡走线${extra}，正在显示背面`, 'ok');
+    setViewMode('back', { silent: true });
   } else {
     toast('没有生成新的走线，请检查焊盘网络', 'error');
   }
@@ -4553,16 +4644,22 @@ function exportJSON() {
     ...state
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, `洞洞板布局-${state.cols}x${state.rows}-${stamp()}.json`);
-  toast('JSON 已导出', 'ok');
+  downloadBlob(blob, `洞洞板工程-${state.cols}x${state.rows}-${stamp()}.json`);
+  toast('工程文件已下载（.json），可备份或发给别人打开', 'ok');
 }
 
 async function importJSONFile(file) {
   try {
     const text = await file.text();
     const data = JSON.parse(text);
+    // 必须是本工具的工程文件：至少有 cols / rows，否则别把任意 JSON 当空板打开
+    if (!data || typeof data !== 'object'
+      || !Number.isFinite(Number(data.cols)) || !Number.isFinite(Number(data.rows))) {
+      throw new Error('bad');
+    }
     const next = normalizeState(data);
     if (!next) throw new Error('bad');
+    const name = String(file.name || '工程文件').slice(0, 40);
     const doImport = () => {
       const snap = snapshot();
       applyState(next);
@@ -4576,15 +4673,15 @@ async function importJSONFile(file) {
       renderBgPanel();
       updateCoach();
       scheduleSave();
-      toast('布局已导入', 'ok');
+      toast(`已打开 ${name}：${next.cols}×${next.rows} · ${next.components.length} 个元件 · ${next.traces.length} 条走线`, 'ok');
     };
     if (state.components.length || state.traces.length) {
-      askConfirm('导入并覆盖？', '当前画布内容会被导入的 JSON 替换，可用撤销恢复。', doImport, '导入');
+      askConfirm('打开工程文件？', `当前画布会被「${name}」替换，可用撤销恢复；也可以先把当前布局保存成文件。`, doImport, '打开');
     } else {
       doImport();
     }
   } catch (err) {
-    toast('JSON 格式不对，无法导入', 'error');
+    toast('这不是本工具的工程文件（需要 .json）', 'error');
   }
 }
 
@@ -4678,6 +4775,8 @@ function loadDemo() {
     setNet(J1, 1, 'VCC'); setNet(J1, 2, 'GND'); setNet(J1, 3, 'OUT');
 
     routeAll();
+    state.viewMode = 'back';
+    state.compOpacity = 100;
     pushUndo(snap);
     selection = { type: 'component', uid: U.uid };
     coachDismissed = true;
@@ -4785,6 +4884,42 @@ function showDesignCheck() {
   body.innerHTML = html;
   const dlg = document.getElementById('checkDlg');
   if (!dlg.open) dlg.showModal();
+}
+
+/* ------------------------------ 正面 / 背面 视图 ------------------------------ */
+
+function applyViewUI() {
+  const front = state.viewMode !== 'back';
+  const bf = document.getElementById('btnViewFront');
+  const bb = document.getElementById('btnViewBack');
+  if (bf) {
+    bf.setAttribute('aria-pressed', String(front));
+    bf.classList.toggle('is-on', front);
+  }
+  if (bb) {
+    bb.setAttribute('aria-pressed', String(!front));
+    bb.classList.toggle('is-on', !front);
+  }
+  const svg = document.getElementById('boardSvg');
+  if (svg) svg.dataset.view = front ? 'front' : 'back';
+}
+
+/** 切换视图：front = 正面俯视接线图（元件 + 该连的线）；back = 背面焊锡走线 */
+function setViewMode(mode, opts = {}) {
+  const next = mode === 'back' ? 'back' : 'front';
+  const changed = state.viewMode !== next;
+  state.viewMode = next;
+  // 正面要看清元件，背面要透过元件看焊锡走线
+  if (next === 'back') {
+    if (state.compOpacity > 40) state.compOpacity = 16;
+  } else if (state.compOpacity < 40) {
+    state.compOpacity = 100;
+  }
+  applyViewUI();
+  if (changed) renderScene();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  if (!opts.silent) scheduleSave();
+  return next;
 }
 
 /* ------------------------------ 元件透明度 / 侧板 ------------------------------ */
@@ -4968,6 +5103,8 @@ function setTool(next) {
   if (placing) placing = null;
   if (drag) drag = null;
   tool = next;
+  // 焊锡走线在背面，点这个工具时自动翻到背面视图
+  if (next === 'solder' && state.viewMode === 'front') setViewMode('back');
   if (next !== 'select') {
     selection = null;
     highlightNet = null;
@@ -6037,7 +6174,7 @@ function bindEvents() {
 
   document.getElementById('cW').addEventListener('change', (e) => {
     if (!customDraft) return;
-    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
     e.target.value = String(customDraft.w);
     customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
       const [x, y] = k.split(',').map(Number);
@@ -6047,7 +6184,7 @@ function bindEvents() {
   });
   document.getElementById('cH').addEventListener('change', (e) => {
     if (!customDraft) return;
-    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
     e.target.value = String(customDraft.h);
     customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
       const [x, y] = k.split(',').map(Number);
@@ -6210,6 +6347,16 @@ function bindEvents() {
     e.target.value = '';
   });
 
+  // 正面 / 背面 视图切换
+  document.getElementById('btnViewFront').addEventListener('click', () => {
+    setViewMode('front');
+    toast('正面视图：看元件和接线关系，焊锡走线收在背面');
+  });
+  document.getElementById('btnViewBack').addEventListener('click', () => {
+    setViewMode('back');
+    toast('背面视图：显示焊锡走线');
+  });
+
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
   // 侧板开关
@@ -6369,8 +6516,10 @@ function bindEvents() {
       e.preventDefault();
       els.dropzone.classList.remove('is-over');
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f && f.type.startsWith('image/')) useImageFile(f);
-      else if (f) toast('请拖入 PNG / JPG 图片', 'error');
+      if (!f) return;
+      if (/\.json$/i.test(f.name || '') || f.type === 'application/json') importJSONFile(f);
+      else if (f.type.startsWith('image/')) useImageFile(f);
+      else toast('请拖入 PNG / JPG 图片或 .json 工程文件', 'error');
     });
   });
 
@@ -6580,6 +6729,7 @@ function initApp() {
   }
   toggleSideRail(railOpen);
   syncRailUI();
+  applyViewUI();
 
   setSaveUI(saveStateLabel === 'error' ? 'error' : 'saved');
 
@@ -6639,7 +6789,7 @@ function initApp() {
       syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
       renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
       renderContextBar(true); syncHistoryUI();
-      resetMiniView(); syncRailUI();
+      resetMiniView(); syncRailUI(); applyViewUI();
       fitZoom();
     },
     setSelection(sel) {
@@ -6648,6 +6798,8 @@ function initApp() {
       renderInspector();
       syncHistoryUI();
     },
+    setViewMode,
+    applyViewUI,
     setCompOpacity,
     cycleCompOpacity,
     setSideBg,
@@ -6659,6 +6811,7 @@ function initApp() {
     insertTraceVertex,
     removeTraceVertex,
     exportJSON,
+    importJSONFile,
     exportPNG,
     compressImageFile,
     useImageFile

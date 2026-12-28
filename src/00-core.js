@@ -148,7 +148,8 @@ function freshState(cols = 30, rows = 20) {
     customDefs: [],
     bg: { data: '', opacity: 0.35 },
     compOpacity: 100,   // 元件不透明度 0-100
-    sideBg: true        // 侧板是否叠加底板图
+    sideBg: true,       // 侧板是否叠加底板图
+    viewMode: 'front'   // front = 正面俯视接线图 / back = 背面焊锡走线
   };
 }
 
@@ -217,12 +218,11 @@ function normalizeState(raw) {
     out.compOpacity = clamp(Math.round(Number(raw.compOpacity)), 0, 100);
   }
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
-
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
       if (!d || typeof d !== 'object') return null;
-      const w = clamp(parseInt(d.w, 10) || 1, 1, 20);
-      const h = clamp(parseInt(d.h, 10) || 1, 1, 20);
+      const w = clamp(parseInt(d.w, 10) || 1, 1, 50);
+      const h = clamp(parseInt(d.h, 10) || 1, 1, 50);
       const pins = Array.isArray(d.pins) ? d.pins.filter((p) => p && Number.isFinite(p.dx) && Number.isFinite(p.dy) && p.dx >= 0 && p.dx < w && p.dy >= 0 && p.dy < h).map((p) => ({ dx: p.dx | 0, dy: p.dy | 0 })) : [];
       return {
         id: String(d.id || uid('def')),
@@ -299,6 +299,11 @@ function normalizeState(raw) {
     if (!out.bg.data) out.bg.opacity = 0.35;
   }
 
+  // 旧存档没有 viewMode：已有走线就按背面打开，否则正面
+  out.viewMode = raw.viewMode === 'front' || raw.viewMode === 'back'
+    ? raw.viewMode
+    : (out.traces.length ? 'back' : 'front');
+
   return out;
 }
 
@@ -363,6 +368,7 @@ function applyState(next, opts = {}) {
   if (typeof renderContextBar === 'function') renderContextBar(true);
   if (typeof updateCoach === 'function') updateCoach();
   if (typeof syncRailUI === 'function') syncRailUI();
+  if (typeof applyViewUI === 'function') applyViewUI();
   syncHistoryUI();
 }
 

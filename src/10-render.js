@@ -51,6 +51,9 @@ const SVG_CSS = `
 #boardSvg .comp:hover .comp-frame { stroke: rgba(37, 99, 235, 0.45); stroke-width: 1.4; }
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
+#boardSvg[data-view="front"] #layerSolder { display: none; }
+#boardSvg[data-view="back"] #layerWire { display: none; }
+#boardSvg .wire-link { pointer-events: none; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
 #boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg[data-tool="select"] .comp { cursor: move; }
@@ -76,6 +79,7 @@ function buildShell() {
     ${boardLayerSVG()}
     <g id="layerSolder"></g>
     <g id="layerComp"></g>
+    <g id="layerWire"></g>
     <g id="layerPad"></g>
     <g id="layerJumper"></g>
     <g id="layerOverlay"></g>
@@ -173,6 +177,10 @@ function renderScene() {
   padLayer.innerHTML = padsSVG();
   solderLayer.innerHTML = state.traces.filter((t) => t.kind === 'solder').map(traceSVG).join('');
   jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
+  const svgEl = document.getElementById('boardSvg');
+  if (svgEl) svgEl.dataset.view = state.viewMode === 'front' ? 'front' : 'back';
+  const wireLayer = document.getElementById('layerWire');
+  if (wireLayer) wireLayer.innerHTML = state.viewMode === 'front' ? wireLayerSVG() : '';
   applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
@@ -511,6 +519,24 @@ function traceSVG(t) {
   });
   s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
   return s;
+}
+
+/* ------------------------------ 正面接线示意（未布线逻辑连接） ------------------------------ */
+
+function wireLayerSVG() {
+  const nets = collectNets().filter((n) => n.pads.length >= 2);
+  if (!nets.length) return '';
+  const parts = [];
+  nets.forEach((n) => {
+    const col = netColor(n.name);
+    mstEdges(n.pads).forEach(([a, b]) => {
+      parts.push(`<line class="wire-link" x1="${f(px(a.x))}" y1="${f(py(a.y))}" x2="${f(px(b.x))}" y2="${f(py(b.y))}" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 6" opacity="0.9"/>`);
+    });
+    n.pads.forEach((p) => {
+      parts.push(`<circle class="wire-link" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.6" fill="${col}" stroke="#ffffff" stroke-width="1.2"/>`);
+    });
+  });
+  return parts.join('');
 }
 
 /* ------------------------------ 侧板缩略图 ------------------------------ */

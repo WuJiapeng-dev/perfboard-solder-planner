@@ -102,6 +102,8 @@ function setTool(next) {
   if (placing) placing = null;
   if (drag) drag = null;
   tool = next;
+  // 焊锡走线在背面，点这个工具时自动翻到背面视图
+  if (next === 'solder' && state.viewMode === 'front') setViewMode('back');
   if (next !== 'select') {
     selection = null;
     highlightNet = null;
@@ -1171,7 +1173,7 @@ function bindEvents() {
 
   document.getElementById('cW').addEventListener('change', (e) => {
     if (!customDraft) return;
-    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    customDraft.w = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
     e.target.value = String(customDraft.w);
     customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
       const [x, y] = k.split(',').map(Number);
@@ -1181,7 +1183,7 @@ function bindEvents() {
   });
   document.getElementById('cH').addEventListener('change', (e) => {
     if (!customDraft) return;
-    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 20);
+    customDraft.h = clamp(parseInt(e.target.value, 10) || 1, 1, 50);
     e.target.value = String(customDraft.h);
     customDraft.pins = new Set(Array.from(customDraft.pins).filter((k) => {
       const [x, y] = k.split(',').map(Number);
@@ -1344,6 +1346,16 @@ function bindEvents() {
     e.target.value = '';
   });
 
+  // 正面 / 背面 视图切换
+  document.getElementById('btnViewFront').addEventListener('click', () => {
+    setViewMode('front');
+    toast('正面视图：看元件和接线关系，焊锡走线收在背面');
+  });
+  document.getElementById('btnViewBack').addEventListener('click', () => {
+    setViewMode('back');
+    toast('背面视图：显示焊锡走线');
+  });
+
   // 元件透明度（切换 100 / 55 / 25 / 100）
   document.getElementById('btnGhost').addEventListener('click', cycleCompOpacity);
   // 侧板开关
@@ -1503,8 +1515,10 @@ function bindEvents() {
       e.preventDefault();
       els.dropzone.classList.remove('is-over');
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f && f.type.startsWith('image/')) useImageFile(f);
-      else if (f) toast('请拖入 PNG / JPG 图片', 'error');
+      if (!f) return;
+      if (/\.json$/i.test(f.name || '') || f.type === 'application/json') importJSONFile(f);
+      else if (f.type.startsWith('image/')) useImageFile(f);
+      else toast('请拖入 PNG / JPG 图片或 .json 工程文件', 'error');
     });
   });
 

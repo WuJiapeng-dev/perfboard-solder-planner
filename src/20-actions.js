@@ -461,7 +461,8 @@ function autoRoute() {
   afterChange();
   if (stats.made || stats.jumpers) {
     const extra = stats.jumpers ? `、${stats.jumpers} 条飞线跨接` : '';
-    toast(`已按网络生成 ${stats.made} 条焊锡走线${extra}`, 'ok');
+    toast(`已生成 ${stats.made} 条背面焊锡走线${extra}，正在显示背面`, 'ok');
+    setViewMode('back', { silent: true });
   } else {
     toast('没有生成新的走线，请检查焊盘网络', 'error');
   }
@@ -655,16 +656,22 @@ function exportJSON() {
     ...state
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, `洞洞板布局-${state.cols}x${state.rows}-${stamp()}.json`);
-  toast('JSON 已导出', 'ok');
+  downloadBlob(blob, `洞洞板工程-${state.cols}x${state.rows}-${stamp()}.json`);
+  toast('工程文件已下载（.json），可备份或发给别人打开', 'ok');
 }
 
 async function importJSONFile(file) {
   try {
     const text = await file.text();
     const data = JSON.parse(text);
+    // 必须是本工具的工程文件：至少有 cols / rows，否则别把任意 JSON 当空板打开
+    if (!data || typeof data !== 'object'
+      || !Number.isFinite(Number(data.cols)) || !Number.isFinite(Number(data.rows))) {
+      throw new Error('bad');
+    }
     const next = normalizeState(data);
     if (!next) throw new Error('bad');
+    const name = String(file.name || '工程文件').slice(0, 40);
     const doImport = () => {
       const snap = snapshot();
       applyState(next);
@@ -678,15 +685,15 @@ async function importJSONFile(file) {
       renderBgPanel();
       updateCoach();
       scheduleSave();
-      toast('布局已导入', 'ok');
+      toast(`已打开 ${name}：${next.cols}×${next.rows} · ${next.components.length} 个元件 · ${next.traces.length} 条走线`, 'ok');
     };
     if (state.components.length || state.traces.length) {
-      askConfirm('导入并覆盖？', '当前画布内容会被导入的 JSON 替换，可用撤销恢复。', doImport, '导入');
+      askConfirm('打开工程文件？', `当前画布会被「${name}」替换，可用撤销恢复；也可以先把当前布局保存成文件。`, doImport, '打开');
     } else {
       doImport();
     }
   } catch (err) {
-    toast('JSON 格式不对，无法导入', 'error');
+    toast('这不是本工具的工程文件（需要 .json）', 'error');
   }
 }
 
@@ -780,6 +787,8 @@ function loadDemo() {
     setNet(J1, 1, 'VCC'); setNet(J1, 2, 'GND'); setNet(J1, 3, 'OUT');
 
     routeAll();
+    state.viewMode = 'back';
+    state.compOpacity = 100;
     pushUndo(snap);
     selection = { type: 'component', uid: U.uid };
     coachDismissed = true;
@@ -887,6 +896,42 @@ function showDesignCheck() {
   body.innerHTML = html;
   const dlg = document.getElementById('checkDlg');
   if (!dlg.open) dlg.showModal();
+}
+
+/* ------------------------------ 正面 / 背面 视图 ------------------------------ */
+
+function applyViewUI() {
+  const front = state.viewMode !== 'back';
+  const bf = document.getElementById('btnViewFront');
+  const bb = document.getElementById('btnViewBack');
+  if (bf) {
+    bf.setAttribute('aria-pressed', String(front));
+    bf.classList.toggle('is-on', front);
+  }
+  if (bb) {
+    bb.setAttribute('aria-pressed', String(!front));
+    bb.classList.toggle('is-on', !front);
+  }
+  const svg = document.getElementById('boardSvg');
+  if (svg) svg.dataset.view = front ? 'front' : 'back';
+}
+
+/** 切换视图：front = 正面俯视接线图（元件 + 该连的线）；back = 背面焊锡走线 */
+function setViewMode(mode, opts = {}) {
+  const next = mode === 'back' ? 'back' : 'front';
+  const changed = state.viewMode !== next;
+  state.viewMode = next;
+  // 正面要看清元件，背面要透过元件看焊锡走线
+  if (next === 'back') {
+    if (state.compOpacity > 40) state.compOpacity = 16;
+  } else if (state.compOpacity < 40) {
+    state.compOpacity = 100;
+  }
+  applyViewUI();
+  if (changed) renderScene();
+  if (typeof syncRailUI === 'function') syncRailUI();
+  if (!opts.silent) scheduleSave();
+  return next;
 }
 
 /* ------------------------------ 元件透明度 / 侧板 ------------------------------ */
