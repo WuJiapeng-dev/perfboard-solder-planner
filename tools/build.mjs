@@ -6,11 +6,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const template = read('src/template.html');
-const css = read('src/styles.css');
-const jsFiles = ['00-core.js', '10-render.js', '20-actions.js', '30-ui.js', '40-init.js'];
+// 产物里不带整行注释和 CSS 缩进，源码以 src/ 为准
+const dropComments = (s) => s.replace(/\r\n/g, '\n').replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*\n/gm, '').replace(/^[ \t]*\/\/.*\n/gm, '').replace(/\n{2,}/g, '\n');
 
-let js = jsFiles.map((f) => `/* ---------- ${f} ---------- */\n${read('src/' + f)}`).join('\n\n');
+const template = read('src/template.html').replace(/\r\n/g, '\n');
+const css = dropComments(read('src/styles.css')).replace(/^[ \t]+/gm, '');
+const jsFiles = ['00-core.js', '05-theme.js', '10-render.js', '20-actions.js', '25-edit.js', '27-export.js', '30-ui.js', '40-init.js'];
+
+let js = jsFiles.map((f) => `/* ---------- ${f} ---------- */\n${dropComments(read('src/' + f))}`).join('\n');
 js = `(function () {\n'use strict';\n\n${js}\n\n})();\n`;
 js = js.replace(/<\/script/gi, '<\\/script');
 

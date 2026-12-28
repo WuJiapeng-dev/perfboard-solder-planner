@@ -30,6 +30,8 @@ const els = {
 };
 
 const ICON = {
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5v-2A2.5 2.5 0 0 0 13 4H6a2.5 2.5 0 0 0-2.5 2.5v7A2.5 2.5 0 0 0 6 16h2.5"/></svg>',
+  route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h7a3 3 0 0 0 3-3V8"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6.5 7l1 13h9l1-13M9 7V4h6v3"/></svg>',
   rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>',
   cursor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l6.2 16 2.3-6.4L20 10.2 5 3z"/></svg>',
@@ -170,7 +172,7 @@ function renderContextBar(force) {
   if (placing) key = `place:${placing.def.id}:${placing.rot}`;
   else if (tool === 'pad') key = `pad:${padMode}`;
   else if (tool === 'solder' || tool === 'jumper') key = `${tool}:${draft ? draft.pts.length : 0}`;
-  else if (tool === 'occupy') key = 'occupy';
+  else if (tool === 'occupy' || tool === 'keepout') key = tool;
   if (!force && key === ctxKey) { updateNetDatalist(); return; }
   ctxKey = key;
 
@@ -202,7 +204,7 @@ function renderContextBar(force) {
     el.hidden = false;
     const isSolder = tool === 'solder';
     el.innerHTML = `
-      <span class="ctx-label" style="color:${isSolder ? 'var(--c-copper-2)' : 'var(--c-primary-3)'}">${isSolder ? '焊锡走线' : '飞线'}</span>
+      <span class="ctx-label" style="color:var(${isSolder ? '--c-copper-2' : '--c-primary-3'})">${isSolder ? '焊锡走线' : '飞线'}</span>
       <span class="ctx-hint">${draft
         ? `已放 <b>${draft.pts.length}</b> 个点 · 点下一个孔继续，${isCoarse() ? '点「完成」结束' : 'Enter 完成'}`
         : '点第一个孔开始，连续点多孔形成一条线'}</span>
@@ -215,6 +217,12 @@ function renderContextBar(force) {
     el.innerHTML = `<span class="ctx-label">占用格</span>
       <span class="ctx-hint">从一个孔拖到另一个孔，先框出这个元件要占的位置</span>
       <span class="ctx-hint">松开后再用焊盘工具定义焊盘</span>`;
+    return;
+  }
+  if (tool === 'keepout') {
+    el.hidden = false;
+    el.innerHTML = `<span class="ctx-label">定位孔 / 禁布区</span>
+      <span class="ctx-hint">点一个孔标定位孔，拖动框出一片禁布区；自动布线会绕开</span>`;
     return;
   }
   el.hidden = true;
@@ -267,7 +275,7 @@ function renderInspector() {
         <span class="insp-empty-icon">${ICON.cursor}</span>
         <div>
           <h3>未选中对象</h3>
-          <p>点画布上的元件、焊盘或走线，这里会显示可编辑属性。</p>
+          <p>点元件、焊盘或走线查看属性；${isCoarse() ? '长按空白处拖动' : '在空白处拖动'}可以框选多个。</p>
         </div>
       </div>
       <div class="kv-grid">
@@ -277,6 +285,28 @@ function renderInspector() {
         <div class="kv"><b>${collectNets().length}</b><span>网络</span></div>
       </div>
     </div>`;
+  } else if (selection.type === 'multi') {
+    const count = (type) => selection.items.filter((i) => i.type === type).length;
+    const comps = count('component');
+    const rest = [['trace', '条走线'], ['pad', '个焊盘'], ['keepout', '处禁布区']].filter(([k]) => count(k)).map(([k, t]) => `${count(k)} ${t}`).join('、');
+    html = `<div class="prop-head"><div class="prop-title"><span class="ref-badge is-blue">${selection.items.length}</span>
+      <div><strong>${comps ? `已选 ${comps} 个元件` : '已选 ' + rest}</strong><small>${comps && rest ? '另有 ' + rest : '可以整组拖动'}</small></div></div></div>
+    <div class="act-row">
+      <button class="btn btn-outline btn-sm" type="button" data-act="rotate">${ICON.rotate} 旋转</button>
+      <button class="btn btn-outline btn-sm" type="button" data-act="duplicate">${ICON.copy} 复制</button>
+      <button class="btn btn-danger-soft btn-sm" type="button" data-act="delete">${ICON.trash} 删除</button>
+    </div>
+    <p class="pane-hint">拖动任意一个就整组移动，接在引脚上的走线会跟着走。${isCoarse() ? '点空白处取消选择。' : 'Shift + 点击加选或减选，点空白处取消。'}</p>`;
+  } else if (selection.type === 'keepout') {
+    const k = keepoutById(selection.uid);
+    if (!k) { selection = null; return renderInspector(); }
+    html = `<div class="prop-head"><div class="prop-title"><span class="ref-badge is-red">禁布</span>
+      <div><strong>${keepoutName(k)}</strong><small>第 ${k.x + 1} 列 · 第 ${k.y + 1} 行</small></div></div></div>
+    <div class="act-row">
+      <button class="btn btn-outline btn-sm" type="button" data-act="duplicate">${ICON.copy} 复制</button>
+      <button class="btn btn-danger-soft btn-sm" type="button" data-act="delete">${ICON.trash} 删除</button>
+    </div>
+    <p class="pane-hint">自动布线会绕开这里；焊锡线或飞线端点压到时，设计检查会报错。拖动可以移动。</p>`;
   } else if (selection.type === 'component') {
     const c = state.components.find((x) => x.uid === selection.uid);
     if (!c) { selection = null; return renderInspector(); }
@@ -298,9 +328,12 @@ function renderInspector() {
     }
     html += `<div class="prop-rows">
       <div class="prop-row"><span>位置</span><b>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行</b></div>
-      <div class="prop-row"><span>旋转</span><span class="btn-row"><button class="mini-btn" type="button" data-act="rotate">${ICON.rotate.replace('<svg', '<svg style="width:12px;height:12px;display:inline-block;vertical-align:-2px"')} 旋转 90°</button></span></div>
     </div>
-    <button class="btn btn-outline btn-sm btn-block prop-edit" type="button" data-act="edit">${ICON.pencil} 编辑尺寸 / 引脚</button>`;
+    <div class="act-row">
+      <button class="btn btn-outline btn-sm" type="button" data-act="rotate" title="旋转 90°（F）">${ICON.rotate} 旋转</button>
+      <button class="btn btn-outline btn-sm" type="button" data-act="duplicate" title="复制一份到最近的空位（D）">${ICON.copy} 复制</button>
+      <button class="btn btn-outline btn-sm" type="button" data-act="edit" title="编辑尺寸 / 引脚">${ICON.pencil} 编辑</button>
+    </div>`;
     if (c.occupy) {
       html += `<p class="pane-hint" style="margin-top:10px">这是纯占位块：用工具条上的「焊盘」在块内点孔，给需要的孔位命名网络，再用焊锡线或点「生成背面走线」。</p>`;
     } else {
@@ -315,7 +348,7 @@ function renderInspector() {
               placeholder="未命名网络" aria-label="引脚 ${esc(p.num)} 的网络名">
           </div>`;
         }).join('')}</div>
-        <p class="field-hint" style="margin-top:6px">填相同的网络名（如 GND、VCC）即可用「生成背面走线」连起来。</p>
+        <p class="field-hint" style="margin-top:6px">同名网络会被「生成背面走线」连起来。移动或旋转元件时，接在引脚上的走线会自动跟过去。</p>
       </div>`;
     }
   } else if (selection.type === 'trace') {
@@ -374,6 +407,7 @@ function renderNetList() {
       <span class="net-name">${esc(n.name)}</span>
       <span class="net-count">${n.pads.length}</span>
     </button>
+    <button class="net-edit" type="button" data-net-route="${esc(n.name)}" aria-label="只重布网络 ${esc(n.name)}" title="只重布这个网络" ${n.pads.length < 2 ? 'disabled' : ''}>${ICON.route}</button>
     <button class="net-edit" type="button" data-net-edit="${esc(n.name)}" aria-label="重命名网络 ${esc(n.name)}" title="重命名 / 合并">${ICON.pencil}</button>
   </div>`).join('');
 }
@@ -514,10 +548,18 @@ function syncBoardInputs() {
   if (r) r.value = String(state.rows);
 }
 
+let coachTimer = null;
 function updateCoach() {
-  if (!els.coach) return;
   const show = !coachDismissed && state.components.length === 0 && state.traces.length === 0;
   els.coach.hidden = !show;
+  if (show && !coachTimer) coachTimer = setTimeout(dismissCoach, 20000);
+}
+function dismissCoach() {
+  clearTimeout(coachTimer);
+  coachTimer = null;
+  coachDismissed = true;
+  try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
+  updateCoach();
 }
 
 /* ------------------------------ 抽屉 ------------------------------ */
@@ -746,8 +788,8 @@ function hitComponent(g) {
   return null;
 }
 
-function hitTrace(p) {
-  let best = null, bd = 9;
+function hitTrace(p, reach = 9) {
+  let best = null, bd = reach;
   state.traces.forEach((t) => {
     if (!t.pts || t.pts.length < 2) return;
     for (let i = 0; i < t.pts.length - 1; i++) {
@@ -758,11 +800,28 @@ function hitTrace(p) {
   return best;
 }
 
-function selectOnly(sel) {
-  selection = sel;
-  renderOverlay();
-  renderInspector();
-  syncHistoryUI();
+/** 指针下的对象。元件 > 手动焊盘 > 占用块 > 走线 > 禁布区 */
+function hitItem(p, g, touch) {
+  const comp = hitComponent(g);
+  if (comp && !comp.occupy) return { type: 'component', uid: comp.uid };
+  const pad = inBoard(g) && padAt(g.x, g.y);
+  if (pad && pad.source === 'manual') return { type: 'pad', key: padKey(g.x, g.y) };
+  if (comp) return { type: 'component', uid: comp.uid };
+  const t = hitTrace(p, touch ? Math.max(9, 15 / zoom) : 9);
+  if (t) return { type: 'trace', uid: t.uid };
+  const k = state.keepouts.find((o) => g.x >= o.x && g.y >= o.y && g.x < o.x + o.w && g.y < o.y + o.h);
+  return k ? { type: 'keepout', uid: k.uid } : null;
+}
+
+/** 选中单条走线时，指针附近的折点。手指比较粗，触屏放宽到 20 px */
+function hitVertex(e, p) {
+  if (!selection || selection.type !== 'trace') return null;
+  const el = e.target.closest ? e.target.closest('.vertex') : null;
+  if (el) return { uid: el.dataset.trace, index: parseInt(el.dataset.vertex, 10) };
+  const t = e.pointerType === 'touch' && traceById(selection.uid);
+  if (!t) return null;
+  const near = t.pts.map((q, index) => ({ index, d: Math.hypot(px(q.x) - p.x, py(q.y) - p.y) * zoom })).sort((a, b) => a.d - b.d)[0];
+  return near.d < 20 ? { uid: t.uid, index: near.index } : null;
 }
 
 function paintPadAt(g, first) {
@@ -801,16 +860,18 @@ function onPointerDown(e) {
     pointer.down = true;
     pointer.mode = 'pad';
     pointer.last = padKey(g.x, g.y);
+    pointer.painted = history.undo.length;
     paintPadAt(g, true);
+    pointer.painted = history.undo.length !== pointer.painted || history.undo.length === HISTORY_LIMIT;
     try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     return;
   }
 
-  if (tool === 'occupy') {
+  if (tool === 'occupy' || tool === 'keepout') {
     if (!inBoard(g)) return;
     pointer.down = true;
-    pointer.mode = 'occupy';
-    drag = { type: 'occupy', start: g, end: g };
+    pointer.mode = 'area';
+    drag = { type: tool, start: g, end: g };
     renderOverlay();
     try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     return;
@@ -841,83 +902,37 @@ function onPointerDown(e) {
   }
 
   // 选择工具
-  const vertexEl = e.target.closest ? e.target.closest('.vertex') : null;
-  if (vertexEl) {
-    const t = state.traces.find((x) => x.uid === vertexEl.dataset.trace);
-    if (t) {
-      selection = { type: 'trace', uid: t.uid };
-      renderInspector();
-      drag = {
-        type: 'vertex', uid: t.uid, index: parseInt(vertexEl.dataset.vertex, 10),
-        snap: snapshot(), moved: false
-      };
-      pointer.down = true;
-      pointer.mode = 'vertex';
-      try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      return;
-    }
-  }
-
-  const comp = hitComponent(g);
-  const pad = inBoard(g) ? padAt(g.x, g.y) : null;
-
-  if (comp && !comp.occupy) {
-    selection = { type: 'component', uid: comp.uid };
-    renderOverlay();
-    renderInspector();
-    syncHistoryUI();
-    drag = {
-      type: 'comp', uid: comp.uid, snap: snapshot(),
-      offsetX: g.x - comp.x, offsetY: g.y - comp.y,
-      nets: pinNetsMap(comp), moved: false
-    };
+  const grab = (mode, session) => {
+    drag = { type: mode, moved: false, ...session };
     pointer.down = true;
-    pointer.mode = 'comp';
+    pointer.mode = mode;
     try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  };
+  const vertex = !e.shiftKey && hitVertex(e, p);
+  if (vertex) {
+    grab('vertex', { ...vertex, snap: snapshot() });
     return;
   }
-  if (pad && pad.source === 'manual') {
-    selection = { type: 'pad', key: padKey(g.x, g.y) };
-    renderOverlay();
-    renderInspector();
-    syncHistoryUI();
+  const it = hitItem(p, g, e.pointerType === 'touch');
+  if (e.shiftKey && it) {
+    toggleSelected(it);
     return;
   }
-  if (comp) {
-    selection = { type: 'component', uid: comp.uid };
-    renderOverlay();
-    renderInspector();
-    syncHistoryUI();
-    drag = {
-      type: 'comp', uid: comp.uid, snap: snapshot(),
-      offsetX: g.x - comp.x, offsetY: g.y - comp.y,
-      nets: pinNetsMap(comp), moved: false
-    };
-    pointer.down = true;
-    pointer.mode = 'comp';
-    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (!it) {
+    const base = e.shiftKey ? selItems() : [];
+    if (!e.shiftKey) selectItems([]);
+    // 手指单指拖动是平移画布，长按之后才是框选
+    if (e.pointerType !== 'touch' || e.longPress) grab('marquee', { start: g, end: g, base });
     return;
   }
-  const tr = hitTrace(p);
-  if (tr) {
-    selection = { type: 'trace', uid: tr.uid };
-    renderOverlay();
-    renderInspector();
-    syncHistoryUI();
-    drag = {
-      type: 'trace', uid: tr.uid, snap: snapshot(), start: g,
-      orig: tr.pts.map((q) => ({ ...q })), moved: false
-    };
-    pointer.down = true;
-    pointer.mode = 'trace';
-    try { boardSvg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  const group = selection && selection.type === 'multi' && isSelected(it);
+  if (!group) selectItems([it]);
+  if (it.type === 'pad' && !group) return;
+  if (it.type === 'trace' && !group) {
+    grab('trace', { uid: it.uid, snap: snapshot(), start: g, orig: traceById(it.uid).pts.map((q) => ({ ...q })) });
     return;
   }
-
-  selection = null;
-  renderOverlay();
-  renderInspector();
-  syncHistoryUI();
+  grab('move', { snap: snapshot(), m: beginMove(selItems()), start: g, hit: it, group });
 }
 
 function onPointerMove(e) {
@@ -943,10 +958,6 @@ function onPointerMove(e) {
       }
       return;
     }
-    if (tool === 'occupy' && drag && drag.type === 'occupy') {
-      drag.end = g;
-      renderOverlay();
-    }
     return;
   }
 
@@ -959,19 +970,26 @@ function onPointerMove(e) {
     return;
   }
 
-  if (pointer.mode === 'occupy' && drag && drag.type === 'occupy') {
+  if (pointer.mode === 'area' && drag) {
     drag.end = { x: clamp(g.x, 0, state.cols - 1), y: clamp(g.y, 0, state.rows - 1) };
     renderOverlay();
     return;
   }
 
-  if (pointer.mode === 'comp' && drag && drag.type === 'comp') {
-    const c = state.components.find((x) => x.uid === drag.uid);
-    if (!c) return;
-    const nx = clamp(g.x - drag.offsetX, 0, state.cols - 1);
-    const ny = clamp(g.y - drag.offsetY, 0, state.rows - 1);
-    if (tryMoveComponent(c, nx, ny, drag.nets)) {
-      drag.moved = true;
+  if (pointer.mode === 'marquee' && drag) {
+    if (g.x === drag.end.x && g.y === drag.end.y) return;
+    drag.end = g;
+    drag.moved = true;
+    selection = makeSelection([...drag.base, ...itemsInRect(dragRect(drag))]);
+    renderOverlay();
+    return;
+  }
+
+  if (pointer.mode === 'move' && drag && drag.type === 'move') {
+    const { box } = drag.m;
+    const dx = clamp(g.x - drag.start.x, -box.x, state.cols - box.x - box.w);
+    const dy = clamp(g.y - drag.start.y, -box.y, state.rows - box.y - box.h);
+    if (applyMove(drag.m, dx, dy)) {
       renderScene();
       renderOverlay();
       renderContextBar();
@@ -1023,15 +1041,25 @@ function onPointerUp(e) {
     return;
   }
 
-  if (mode === 'occupy') {
+  if (mode === 'marquee') {
+    drag = null;
+    renderOverlay();
+    renderInspector();
+    return;
+  }
+
+  if (mode === 'area') {
     const d = drag;
     drag = null;
-    if (!d || d.type !== 'occupy') { renderOverlay(); return; }
-    const x = Math.min(d.start.x, d.end.x);
-    const y = Math.min(d.start.y, d.end.y);
-    const w = Math.abs(d.end.x - d.start.x) + 1;
-    const h = Math.abs(d.end.y - d.start.y) + 1;
-    if (w < 1 || h < 1) { renderOverlay(); return; }
+    if (!d) { renderOverlay(); return; }
+    const { x, y, w, h } = dragRect(d);
+    if (d.type === 'keepout') {
+      if (state.keepouts.some((k) => x >= k.x && y >= k.y && x + w <= k.x + k.w && y + h <= k.y + k.h)) {
+        toast('这里已经是禁布区了');
+        renderOverlay();
+      } else addKeepout(x, y, w, h);
+      return;
+    }
     const count = state.components.filter((c) => c.occupy).length + 1;
     const def = { id: 'occupy', name: `占用块 ${count}`, w, h, pins: [], kind: 'occupy' };
     const c = makeComp(def, x, y, 0, { occupy: true, name: `占用块 ${count}` });
@@ -1048,17 +1076,14 @@ function onPointerUp(e) {
     return;
   }
 
-  if (mode === 'comp' && drag && drag.type === 'comp') {
-    const moved = drag.moved;
-    const snap = drag.snap;
+  if (mode === 'move' && drag && drag.type === 'move') {
+    const { snap, m, group, hit } = drag;
     drag = null;
-    if (moved) {
-      pushUndo(snap);
-      afterChange();
-    } else {
+    if (m.dx || m.dy) commitEdit(snap, m.before);
+    else if (group) selectItems([hit]); // 在一组里单击其中一个：改成只选它
+    else {
+      renderScene();
       renderOverlay();
-      renderInspector();
-      syncHistoryUI();
     }
     return;
   }
@@ -1152,95 +1177,193 @@ function syncRailUI() {
   if (bgText) bgText.textContent = state.sideBg ? '显示' : '隐藏';
 
   $$('[data-solder]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solder === state.solderColor)));
+  $$('[data-board-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.boardTheme === state.boardTheme)));
+  $$('[data-label]').forEach((b) => b.setAttribute('aria-pressed', String(!!state[b.dataset.label])));
 
-  const zt = document.getElementById('railZoomText');
-  if (zt) zt.textContent = '缩放 ' + Math.round(miniView.scale * 100) + '%';
-
-  const foot = document.getElementById('railFoot');
-  if (foot) {
-    foot.textContent = hasBg
-      ? '底板图来自「参考底图」，可缩放拖动查看。'
-      : '还没有底板图，可上传 Proteus 截图作为参考。';
-  }
 }
 
+/** 缩略图导航：点哪里主画布就滚到哪里，拖动视口框平移，滚轮以指针处为中心缩放主画布 */
 function bindSideRailPeek() {
   const svg = document.getElementById('miniSvg');
-  if (!svg) return;
-
-  const toLocal = (e) => {
-    try {
-      const pt = svg.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const m = svg.getScreenCTM();
-      if (!m) return null;
-      const q = pt.matrixTransform(m.inverse());
-      return { x: q.x, y: q.y };
-    } catch (err) {
-      return null;
-    }
+  const at = (e) => {
+    const m = svg.getScreenCTM();
+    return m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : null;
   };
-
-  const zoomAt = (v, factor) => {
-    const W = gridW(), H = gridH();
-    const s0 = miniView.scale;
-    const s1 = clamp(s0 * factor, 0.5, 10);
-    if (s1 === s0) return;
-    // 保持指针位置不动
-    const cx0 = W / 2 + miniView.tx;
-    const cy0 = H / 2 + miniView.ty;
-    const lx = W / 2 + (v.x - cx0) / s0;
-    const ly = H / 2 + (v.y - cy0) / s0;
-    miniView.tx = v.x - s1 * (lx - W / 2) - W / 2;
-    miniView.ty = v.y - s1 * (ly - H / 2) - H / 2;
-    miniView.scale = s1;
-    applyMiniTransform();
-    syncRailUI();
+  const center = (x, y) => {
+    const r = canvasScroll.getBoundingClientRect();
+    scrollBoardTo({ fx: x / gridW(), fy: y / gridH() }, r.left + canvasScroll.clientWidth / 2, r.top + canvasScroll.clientHeight / 2);
+    updateMiniViewport();
   };
-
-  let panning = false;
-  let last = null;
-
+  let hold = null;   // 指针相对视口中心的偏移
   svg.addEventListener('pointerdown', (e) => {
-    if (e.button != null && e.button !== 0) return;
-    const p = toLocal(e);
-    if (!p) return;
-    panning = true;
-    last = p;
+    if (e.button) return;
+    const p = at(e), v = document.getElementById('miniViewport');
+    if (!p || !v) return;
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(v.getAttribute(k)));
+    const inside = p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+    // 整板都看得见时，视口框就是整张缩略图，点哪里都不用滚
+    hold = inside ? { x: p.x - (x + w / 2), y: p.y - (y + h / 2), from: p, moved: false } : { x: 0, y: 0, moved: true };
+    if (!inside) center(p.x, p.y);
     svg.classList.add('is-panning');
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
-
   svg.addEventListener('pointermove', (e) => {
-    if (!panning || !last) return;
-    const p = toLocal(e);
+    const p = hold && at(e);
     if (!p) return;
-    miniView.tx += p.x - last.x;
-    miniView.ty += p.y - last.y;
-    last = p;
-    applyMiniTransform();
+    if (!hold.moved && Math.hypot(p.x - hold.from.x, p.y - hold.from.y) < PITCH / 2) return;
+    hold.moved = true;
+    center(p.x - hold.x, p.y - hold.y);
   });
-
-  const endPan = () => {
-    panning = false;
-    last = null;
+  svg.addEventListener('pointerup', (e) => {
+    const p = hold && !hold.moved && at(e);
+    if (p) center(p.x, p.y);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => svg.addEventListener(ev, () => {
+    hold = null;
     svg.classList.remove('is-panning');
-  };
-  svg.addEventListener('pointerup', endPan);
-  svg.addEventListener('pointercancel', endPan);
-
+  }));
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const p = toLocal(e);
+    const p = at(e);
     if (!p) return;
-    zoomAt(p, e.deltaY < 0 ? 1.12 : 0.9);
+    center(p.x, p.y);
+    setZoom(zoom * (e.deltaY < 0 ? 1.12 : 0.9));
   }, { passive: false });
+}
 
-  svg.addEventListener('dblclick', () => {
-    resetMiniView();
-    syncRailUI();
+/* ------------------------------ 触屏手势 ------------------------------
+   单指：点在对象上就操作对象，点在空白处或放置 / 画线时，拖动是平移画布，抬手才算点击；
+   双指：以两指中心缩放并平移；长按空白处再拖动：框选 */
+
+const touches = new Map();
+let tap = null;     // 还没决定是点击还是平移的单指：{ e, x, y, left, top, panning, timer, v }
+let pinch = null;   // { dist, zoom, anchor }
+let glide = 0;
+
+const pinchState = () => {
+  const [a, b] = Array.from(touches.values());
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dist: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+};
+
+/** 第二根手指落下：第一根手指已经做的事全部还原 */
+function abortGesture() {
+  if (tap) clearTimeout(tap.timer);
+  tap = null;
+  const d = drag, mode = pointer.mode, painted = pointer.painted;
+  Object.assign(pointer, { down: false, mode: null, last: null, painted: false });
+  drag = null;
+  let snap = null;
+  if (mode === 'pad' && painted) snap = history.undo.pop();
+  else if (d && d.snap && (d.moved || (d.m && (d.m.dx || d.m.dy)))) snap = d.snap;
+  if (snap) {
+    const sel = selection;
+    applyState(JSON.parse(snap), { silent: true });
+    selectItems(sel ? (sel.type === 'multi' ? sel.items : [sel]) : []);
+  } else renderOverlay();
+}
+
+/** 返回 true 表示手势层已处理，不再走普通指针流程 */
+function touchDown(e) {
+  cancelAnimationFrame(glide);
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size > 2) return true;
+  if (touches.size === 2) {
+    abortGesture();
+    const s = pinchState(), r = boardSvg.getBoundingClientRect();
+    pinch = { dist: s.dist, zoom, anchor: { fx: (s.x - r.left) / r.width, fy: (s.y - r.top) / r.height } };
+    return true;
+  }
+  if (document.querySelector('dialog[open]')) return true;
+  const p = svgPointFromEvent(e);
+  const line = tool === 'solder' || tool === 'jumper';
+  const blank = tool === 'select' && !placing && p && !hitVertex(e, p) && !hitItem(p, cellFromPoint(p), true);
+  if (!placing && !line && !blank) return false;
+  tap = { e, x: e.clientX, y: e.clientY, left: canvasScroll.scrollLeft, top: canvasScroll.scrollTop, panning: false, v: null };
+  if (blank) {
+    tap.timer = setTimeout(() => {
+      tap = null;
+      onPointerDown({ ...pointerInfo(e), longPress: true });
+      if (navigator.vibrate) navigator.vibrate(12);
+      toast('拖动框选，松手完成');
+    }, 480);
+  }
+  return true;
+}
+const pointerInfo = (e) => ({ button: 0, clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, shiftKey: false, target: e.target });
+
+function touchMove(e) {
+  if (!touches.has(e.pointerId)) return false;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) {
+    if (touches.size < 2) return true;
+    const s = pinchState();
+    fitted = false;
+    zoom = clamp(pinch.zoom * s.dist / pinch.dist, 0.05, 2.5);
+    applyZoomSize();
+    scrollBoardTo(pinch.anchor, s.x, s.y);
+    syncLabels();
+    updateMiniViewport();
+    return true;
+  }
+  if (!tap) return false;
+  const dx = e.clientX - tap.x, dy = e.clientY - tap.y;
+  if (!tap.panning && Math.hypot(dx, dy) < 9) return true;
+  clearTimeout(tap.timer);
+  tap.panning = true;
+  const now = performance.now(), last = tap.v;
+  if (!last || now - last.t > 12) tap.v = { x: e.clientX, y: e.clientY, t: now, vx: last ? (e.clientX - last.x) / (now - last.t) : 0, vy: last ? (e.clientY - last.y) / (now - last.t) : 0 };
+  canvasScroll.scrollLeft = tap.left - dx;
+  canvasScroll.scrollTop = tap.top - dy;
+  return true;
+}
+
+function touchUp(e) {
+  if (!touches.delete(e.pointerId)) return false;
+  if (pinch) {
+    // 剩下的那根手指不再触发任何操作，全部抬起后才恢复
+    if (!touches.size) pinch = null;
+    return true;
+  }
+  if (!tap) return false;
+  const t = tap;
+  tap = null;
+  clearTimeout(t.timer);
+  if (!t.panning) {
+    if (e.type === 'pointerup') {
+      onPointerDown(pointerInfo(t.e));
+      onPointerUp(e);
+    }
+  } else if (t.v && performance.now() - t.v.t < 60) {
+    // 松手后按惯性再滑一小段
+    let { vx, vy } = t.v, prev = performance.now();
+    const step = (now) => {
+      const dt = Math.min(40, now - prev);
+      prev = now;
+      canvasScroll.scrollLeft -= vx * dt;
+      canvasScroll.scrollTop -= vy * dt;
+      const k = 0.996 ** dt;
+      vx *= k;
+      vy *= k;
+      if (Math.hypot(vx, vy) > 0.03) glide = requestAnimationFrame(step);
+    };
+    glide = requestAnimationFrame(step);
+  }
+  return true;
+}
+
+function bindTouch() {
+  // 画布里的手势自己接管，画布以外仍可正常缩放网页
+  ['touchstart', 'touchmove'].forEach((ev) => canvasScroll.addEventListener(ev, (e) => { if (e.cancelable && (ev === 'touchmove' || e.touches.length > 1)) e.preventDefault(); }, { passive: false }));
+  ['gesturestart', 'gesturechange'].forEach((ev) => canvasScroll.addEventListener(ev, (e) => e.preventDefault()));
+  canvasScroll.addEventListener('pointerdown', (e) => {
+    const r = canvasScroll.getBoundingClientRect();
+    if (e.clientX > r.left + canvasScroll.clientWidth || e.clientY > r.top + canvasScroll.clientHeight) return; // 滚动条
+    if (e.pointerType === 'touch' && touchDown(e)) return;
+    onPointerDown(e);
   });
+  window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' || !touchMove(e)) onPointerMove(e); });
+  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, (e) => { if (e.pointerType !== 'touch' || !touchUp(e)) onPointerUp(e); }));
+  canvasScroll.addEventListener('scroll', updateMiniViewport, { passive: true });
 }
 
 /* ------------------------------ 取消当前操作（右键） ------------------------------ */
@@ -1269,7 +1392,9 @@ function cancelCurrentGesture() {
     pointer.mode = null;
     pointer.last = null;
     drag = null;
-    if (d && d.snap) {
+    if (d && ['marquee', 'occupy', 'keepout'].includes(d.type)) {
+      selectItems([]);
+    } else if (d && d.snap) {
       try {
         applyState(JSON.parse(d.snap), { silent: true });
       } catch (err) {
@@ -1440,6 +1565,7 @@ function bindEvents() {
     if (!act) return;
     if (act.dataset.act === 'delete') deleteSelection();
     if (act.dataset.act === 'rotate') rotateSelected();
+    if (act.dataset.act === 'duplicate') duplicateSelection();
     if (act.dataset.act === 'edit' && selection) openEditor({ uid: selection.uid });
   });
   els.inspector.addEventListener('change', (e) => {
@@ -1501,6 +1627,12 @@ function bindEvents() {
       openNetDialog(edit.dataset.netEdit);
       return;
     }
+    const route = e.target.closest('[data-net-route]');
+    if (route) {
+      rerouteNet(route.dataset.netRoute);
+      focusNetButton('netRoute', route.dataset.netRoute);
+      return;
+    }
     const row = e.target.closest('[data-net-row]');
     if (!row) return;
     const name = row.dataset.netRow;
@@ -1551,6 +1683,10 @@ function bindEvents() {
   document.getElementById('btnExportJson').addEventListener('click', exportJSON);
   document.getElementById('btnImportJson').addEventListener('click', () => els.jsonFile.click());
   document.getElementById('btnExportPng').addEventListener('click', exportPNG);
+  document.getElementById('btnExportSvg').addEventListener('click', exportSVG);
+  document.getElementById('btnExportParts').addEventListener('click', exportParts);
+  document.getElementById('btnPrint').addEventListener('click', printBoard);
+  window.addEventListener('beforeprint', buildPrintView); // 直接按 Ctrl+P 也能用
   document.getElementById('btnClear').addEventListener('click', clearBoard);
   document.getElementById('btnReset').addEventListener('click', resetAll);
   els.jsonFile.addEventListener('change', (e) => {
@@ -1581,10 +1717,23 @@ function bindEvents() {
   // 侧板开关
   document.getElementById('btnSideRail').addEventListener('click', () => toggleSideRail());
   document.getElementById('btnRailClose').addEventListener('click', () => toggleSideRail(false));
-  document.getElementById('btnRailFit').addEventListener('click', () => {
-    resetMiniView();
+  $$('[data-label]').forEach((b) => b.addEventListener('click', () => {
+    state[b.dataset.label] = !state[b.dataset.label];
+    renderScene();
     syncRailUI();
-    toast('侧板已复位');
+    scheduleSave();
+  }));
+  $$('[data-board-theme]').forEach((b) => b.addEventListener('click', () => setBoardTheme(b.dataset.boardTheme)));
+  $$('[data-export-theme]').forEach((b) => b.addEventListener('click', () => setExportTheme(b.dataset.exportTheme)));
+  // 窄屏只露出当前这一档，点一下换到下一档
+  const themeSeg = document.getElementById('themeSeg');
+  themeSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ui-theme]');
+    if (!b) return;
+    const solo = $$('[data-ui-theme]', themeSeg).filter((x) => x.offsetWidth).length === 1;
+    setUiTheme(solo ? UI_THEMES[(UI_THEMES.indexOf(uiTheme) + 1) % UI_THEMES.length] : b.dataset.uiTheme);
+    if (solo) toast({ system: '外观：跟随系统', light: '外观：浅色', dark: '外观：深色' }[uiTheme]);
+    $$('[data-ui-theme]', themeSeg).find((x) => x.dataset.uiTheme === uiTheme).focus({ preventScroll: true });
   });
   document.getElementById('btnRailBg').addEventListener('click', () => setSideBg(!state.sideBg));
   document.getElementById('btnRailUpload').addEventListener('click', () => els.bgFile.click());
@@ -1606,6 +1755,7 @@ function bindEvents() {
     const v = clamp(parseInt(e.target.value, 10) || 0, 0, 100);
     state.compOpacity = v;
     applyCompOpacity();
+    syncLabels(true);
     syncRailUI();
     scheduleSave();
   });
@@ -1619,11 +1769,7 @@ function bindEvents() {
   zoomValueEl.addEventListener('click', () => setZoom(1));
 
   // 新手提示
-  document.getElementById('btnCoachClose').addEventListener('click', () => {
-    coachDismissed = true;
-    try { localStorage.setItem(HINT_KEY, '1'); } catch (err) { /* ignore */ }
-    updateCoach();
-  });
+  document.getElementById('btnCoachClose').addEventListener('click', dismissCoach);
 
   // 抽屉
   document.getElementById('btnOpenLib').addEventListener('click', (e) => openDrawer(els.panelLeft, e.currentTarget));
@@ -1645,10 +1791,6 @@ function bindEvents() {
   }, { passive: true });
 
   // 画布指针
-  boardSvg.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerUp);
   boardSvg.addEventListener('pointerleave', () => {
     if (!pointer.down && (placing || (draft && !draft.pts.length))) {
       if (placing) {
@@ -1660,7 +1802,7 @@ function bindEvents() {
   // 右键 = 取消当前操作：整个画布区域（含洞洞板四周的空白）都生效
   canvasScroll.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    cancelCurrentGesture();
+    if (!touches.size) cancelCurrentGesture(); // 触屏长按也会触发 contextmenu，不算右键
   });
 
   boardSvg.addEventListener('dblclick', (e) => {
@@ -1727,7 +1869,7 @@ function bindEvents() {
   canvasScroll.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      setZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.92));
+      setZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.92), e.clientX, e.clientY);
     }
   }, { passive: false });
 
@@ -1754,10 +1896,20 @@ function bindEvents() {
     });
   });
 
-  // 粘贴截图
+  // 复制元件：写一份进系统剪贴板，另一个窗口也能粘贴
+  const typingIn = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || !!document.querySelector('dialog[open]');
+  document.addEventListener('copy', (e) => {
+    const picked = window.getSelection && String(window.getSelection());
+    if (typingIn(e) || picked || !e.clipboardData || !copySelection()) return;
+    e.clipboardData.setData('text/plain', JSON.stringify(clip));
+    clipShared = true;
+    e.preventDefault();
+    toast('已复制，Ctrl+V 粘贴到最近的空位');
+  });
+
+  // 粘贴：图片当底图，本工具复制的内容当元件
   document.addEventListener('paste', (e) => {
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (typingIn(e)) return;
     const items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
     for (const item of items) {
@@ -1769,6 +1921,11 @@ function bindEvents() {
           return;
         }
       }
+    }
+    const data = parseClip(e.clipboardData.getData('text/plain')) || (clipShared ? null : clip);
+    if (data) {
+      e.preventDefault();
+      pasteClip(data);
     }
   });
 
@@ -1791,6 +1948,8 @@ function bindEvents() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (window.innerWidth > 1140) closeDrawers();
+      if (fitted) fitZoom(); // 手机横竖屏切换后保持整板可见
+      updateMiniViewport();
     }, 120);
   });
 
@@ -1837,6 +1996,17 @@ function onKeyDown(e) {
     if (saveNow(true)) toast('已保存到本机浏览器', 'ok');
     return;
   }
+  if (mod && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    setTool('select');
+    selectAll();
+    return;
+  }
+  // 复制粘贴走浏览器的 copy / paste 事件；copy 事件没触发的浏览器用内部剪贴板兜底
+  if (mod) {
+    if (e.key.toLowerCase() === 'c' && !String(window.getSelection())) copySelection();
+    return;
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (selection) {
       e.preventDefault();
@@ -1845,6 +2015,10 @@ function onKeyDown(e) {
     return;
   }
   if (e.key === 'Escape') {
+    if (pointer.down) {
+      cancelCurrentGesture();
+      return;
+    }
     if (placing) {
       placing = null;
       hoverGhost = null;
@@ -1872,7 +2046,11 @@ function onKeyDown(e) {
     }
     return;
   }
-  if (e.key.toLowerCase() === 'f' && !mod) {
+  if (e.key.toLowerCase() === 'd' && selection) {
+    duplicateSelection();
+    return;
+  }
+  if (e.key.toLowerCase() === 'f') {
     if (placing) {
       placing.rot = (placing.rot + 90) % 360;
       hoverGhost = null;
@@ -1880,28 +2058,13 @@ function onKeyDown(e) {
       renderOverlay();
       return;
     }
-    if (selection && selection.type === 'component') {
-      rotateSelected();
-      return;
-    }
+    rotateSelected();
+    return;
   }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    if (selection && selection.type === 'component') {
-      const c = state.components.find((x) => x.uid === selection.uid);
-      if (!c) return;
+    if (selection) {
       e.preventDefault();
-      const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-      const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-      const nets = pinNetsMap(c);
-      const oldX = c.x, oldY = c.y;
-      c.x += dx; c.y += dy;
-      if (!placementValid(c, c.uid)) {
-        c.x = oldX; c.y = oldY;
-        return;
-      }
-      pushUndo();
-      syncCompPads(c, nets);
-      afterChange();
+      nudgeSelection(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
       return;
     }
   }
@@ -1909,7 +2072,7 @@ function onKeyDown(e) {
   if (e.key === '+' || e.key === '=') { setZoom(zoom * 1.1); return; }
   if (e.key === '-' || e.key === '_') { setZoom(zoom / 1.1); return; }
 
-  const map = { q: 'select', w: 'occupy', e: 'pad', r: 'solder', t: 'jumper' };
+  const map = { q: 'select', w: 'occupy', e: 'pad', r: 'solder', t: 'jumper', y: 'keepout' };
   const t = map[e.key.toLowerCase()];
   if (t) {
     setTool(t);

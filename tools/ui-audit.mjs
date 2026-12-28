@@ -171,7 +171,7 @@ window.__h = {
   }
 };`;
 
-async function openPage(w, h, touch = false) {
+async function openPage(w, h, touch = false, scheme = 'light') {
   const { browserContextId } = await send('Target.createBrowserContext');
   await send('Browser.setDownloadBehavior', { behavior: 'allow', browserContextId, downloadPath: downloads });
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -180,11 +180,14 @@ async function openPage(w, h, touch = false) {
   await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Log.enable')]);
   const size = (nw, nh) => s('Emulation.setDeviceMetricsOverride', { width: nw, height: nh, deviceScaleFactor: 1, mobile: touch });
   await size(w, h);
+  // 本机系统可能是深色，固定成指定的明暗，结果才稳定
+  const setScheme = (v, media = '') => s('Emulation.setEmulatedMedia', { media, features: [{ name: 'prefers-color-scheme', value: v }] });
+  await setScheme(scheme);
   await s('Emulation.setFocusEmulationEnabled', { enabled: true });
   if (touch) await s('Emulation.setTouchEmulationEnabled', { enabled: true });
   await s('Page.addScriptToEvaluateOnNewDocument', { source: HELPERS });
   const page = {
-    w, h, size,
+    w, h, size, setScheme, cdp: s,
     async ev(expr) {
       const r = await s('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -237,8 +240,8 @@ async function openPage(w, h, touch = false) {
   await page.load();
   return page;
 }
-async function withPage(w, h, touch, fn) {
-  const p = await openPage(w, h, touch);
+async function withPage(w, h, touch, fn, scheme) {
+  const p = await openPage(w, h, touch, scheme);
   try { return await fn(p); } finally { await p.close(); }
 }
 const PHONES = [[390, 844], [375, 667], [360, 640]];
@@ -435,7 +438,7 @@ try {
       return { ink4: [r(i4, [255, 255, 255]), r(i4, v('--c-surface-2')), r(i4, v('--c-surface-3'))], copper: [r(em, [255, 255, 255]), r(em, v('--c-copper-soft'))], cta: Math.min(...stops.map((s) => r([255, 255, 255], s))), ladder: ['--c-ink', '--c-ink-2', '--c-ink-3', '--c-ink-4'].map((n) => r(v(n), [255, 255, 255])) }; })()`);
     check('T6', 'ink-4 对白 / surface-2 / surface-3 ≥ 4.5', tk.ink4.every((x) => x >= 4.5), tk.ink4.join(' / '));
     check('T6', '铜色文字对白 / copper-soft ≥ 4.5', tk.copper.every((x) => x >= 4.5), tk.copper.join(' / '));
-    check('T6', '白字对铜色按钮（最浅处）≥ 4.5', tk.cta >= 4.5, tk.cta);
+    check('T6', '白字对主按钮（最浅处）≥ 4.5', tk.cta >= 4.5, tk.cta);
     check('T6', '四级文字明度单调', tk.ladder.every((x, i) => !i || x < tk.ladder[i - 1] - 0.8), tk.ladder.join(' > '));
     const scan = async (name) => { await sleep(250); const r = await p.ev(`__h.contrast()`); check('T6', `文本扫描：${name}（${r.n} 处）`, !r.bad.length, r.bad.slice(0, 8).join('；')); };
     await sleep(300);
@@ -840,6 +843,385 @@ try {
     const nodes = await p.ev(`(() => { __perfboard.testReset(250, 100); return document.querySelectorAll('#boardSvg *').length; })()`);
     check(g, '空的 250×100 大板节点数不随孔位增长', nodes < 600, nodes);
   }));
+
+  /* ------------------------------ 走线跟随 ------------------------------ */
+  // 每条走线的端点是否都还落在同网络的引脚上，焊锡线是否保持横平竖直
+  const ATTACHED = `(() => { const s = __perfboard.state, bad = []; s.traces.forEach((t) => { [t.pts[0], t.pts.at(-1)].forEach((q) => { const p = s.pads[q.x + ',' + q.y]; if (!p || p.net !== t.net) bad.push(t.net + '@' + q.x + ',' + q.y); }); if (t.kind === 'solder') t.pts.slice(1).forEach((q, i) => { if (q.x !== t.pts[i].x && q.y !== t.pts[i].y) bad.push('斜线 ' + t.net); }); t.pts.forEach((q) => { if (q.x < 0 || q.y < 0 || q.x >= s.cols || q.y >= s.rows) bad.push('越界'); }); }); return bad; })()`;
+  const PUT = `const put = (id, x, y, nets = {}, rot = 0) => { const b = __perfboard, c = b.placeComponent(b.makeLib(id), x, y, rot); Object.values(b.state.pads).forEach((p) => { if (p.owner === c.uid) p.net = nets[p.pin] || ''; }); return c; };`;
+  section('跟随', () => withPage(1440, 900, false, async (p) => {
+    const g = '跟随';
+    const setup = () => p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); const u = put('dip8', 12, 8, { 1: 'A', 2: 'B', 7: 'C', 8: 'D' }); put('resistor', 2, 3, { 2: 'A' }); put('resistor', 2, 16, { 2: 'B' }); put('resistor', 22, 3, { 1: 'C' }); put('resistor', 22, 16, { 1: 'D' }); b.autoRoute(); b.setViewMode('front'); b.setSelection(null); return u.uid; })()`);
+    const uid = await setup();
+    check(g, '起点：4 个网络已布通', !(await p.ev(ATTACHED)).length && await p.ev(`__perfboard.state.traces.length`) === 4);
+    const before = await p.ev(`JSON.stringify(__perfboard.state)`);
+    const from = await p.ev(`__h.hole(13, 9)`), to = await p.ev(`__h.hole(15, 11)`);
+    await p.drag(from, to);
+    check(g, '拖动过程中端点实时跟随', !(await p.ev(ATTACHED)).length && await p.ev(`__perfboard.state.components.find((c) => c.uid === '${uid}').x`) === 14, (await p.ev(ATTACHED)).join('、'));
+    await p.drop(to);
+    check(g, '松手后端点在新引脚、保持直角、没有冲突', !(await p.ev(ATTACHED)).length && !(await p.ev(`__perfboard.conflicts.length`)), (await p.ev(ATTACHED)).join('、'));
+    await p.shot('1440-follow');
+    await p.key('z', 'KeyZ', 90, 2);
+    check(g, '一次撤销完整还原', await p.ev(`JSON.stringify(__perfboard.state)`) === before);
+    // 拖出去再拖回来，形状不变
+    const mid = await p.ev(`__h.hole(18, 12)`);
+    await p.drag(from, mid); for (const k of [0.6, 0.3, 0]) await p.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + (mid.x - from.x) * k, y: from.y + (mid.y - from.y) * k, button: 'left', buttons: 1 }); await p.drop(from);
+    check(g, '拖出去再拖回原位，走线不变形', await p.ev(`JSON.stringify(__perfboard.state.traces)`) === JSON.stringify(JSON.parse(before).traces));
+    await p.ev(`__perfboard.setSelection({ type: 'component', uid: '${uid}' }); document.activeElement.blur()`);
+    for (let i = 1; i <= 4; i++) {
+      await p.key('f', 'KeyF', 70);
+      check(g, `旋转 ${i * 90}°：端点都在引脚上`, !(await p.ev(ATTACHED)).length && await p.ev(`__perfboard.state.components.find((c) => c.uid === '${uid}').rot`) === (i * 90) % 360, (await p.ev(ATTACHED)).join('、'));
+    }
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); put('resistor', 3, 3, { 1: 'A', 2: 'B' }); b.addManualTrace('jumper', [{ x: 7, y: 3 }, { x: 20, y: 12 }]); b.addManualTrace('solder', [{ x: 3, y: 3 }, { x: 3, y: 6 }, { x: 7, y: 6 }, { x: 7, y: 3 }]); b.setSelection({ type: 'component', uid: b.state.components[0].uid }); })()`);
+    await p.key('ArrowRight', 'ArrowRight', 39); await p.key('ArrowDown', 'ArrowDown', 40);
+    const pts = await p.ev(`__perfboard.state.traces.map((t) => t.pts.map((q) => q.x + ',' + q.y).join(' ')).join(' | ')`);
+    check(g, '飞线端点直接跟到引脚；两端都在同一元件上的线整条平移', pts === '8,4 20,12 | 4,4 4,7 8,7 8,4', pts);
+    // 编辑引脚：按编号迁移，删掉的引脚端点不动并提示
+    const edit = async (js) => { await p.ev(`document.querySelector('[data-act="edit"]').click()`); await p.ev(js); await p.ev(`document.getElementById('btnCustomCreate').click()`); };
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); put('resistor', 3, 3, { 1: 'A', 2: 'B' }); b.addManualTrace('solder', [{ x: 7, y: 3 }, { x: 7, y: 8 }]); b.setSelection({ type: 'component', uid: b.state.components[0].uid }); })()`);
+    await edit(`(() => { const e = document.getElementById('cW'); e.value = 8; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const e1 = await p.ev(`__perfboard.state.traces[0].pts.map((q) => q.x + ',' + q.y).join(' ') + ' / ' + __toastLog.at(-1).text`);
+    check(g, '改尺寸后端点按引脚编号迁移', /^10,3 .*7,8 \//.test(e1) && /1 条走线已跟到新引脚/.test(e1), e1);
+    await edit(`document.querySelector('[data-cell="7,0"]').click()`);
+    const e2 = await p.ev(`__perfboard.state.traces[0].pts[0].x + ' ' + __toastLog.at(-1).text`);
+    check(g, '删掉引脚：端点留在原处并提示', /^10 /.test(e2) && /引脚已删除，端点留在原处/.test(e2), e2);
+    // 跟随产生冲突要说出来
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); put('resistor', 3, 3, { 1: 'A', 2: 'B' }); b.addManualTrace('solder', [{ x: 7, y: 3 }, { x: 12, y: 3 }]); b.addManualTrace('solder', [{ x: 0, y: 5 }, { x: 29, y: 5 }]); __toastLog.length = 0; b.setSelection({ type: 'component', uid: b.state.components[0].uid }); })()`);
+    for (let i = 0; i < 4; i++) await p.key('ArrowDown', 'ArrowDown', 40);
+    check(g, '跟随后新增冲突：错误提示 + 标红', await p.ev(`__toastLog.some((t) => t.error && /新增 \\d+ 处走线冲突/.test(t.text)) && document.querySelectorAll('.conflict-bad').length > 0 && !document.getElementById('statConflict').hidden`), await p.ev(`__toastLog.map((t) => t.text).join('|')`));
+    await p.ev(`__perfboard.undo()`);
+  }));
+
+  /* ------------------------------ 设计检查补漏 ------------------------------ */
+  section('检查', () => withPage(1280, 800, false, async (p) => {
+    const g = '检查';
+    const run = (js) => p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); const pad = (x, y, n) => b.setPadNet(x + ',' + y, n); const S = (...a) => b.addManualTrace('solder', a.map(([x, y]) => ({ x, y }))), J = (...a) => b.addManualTrace('jumper', a.map(([x, y]) => ({ x, y }))); ${js}; b.renderAll(); return b.conflicts.map((c) => c.level + ' ' + c.x + ',' + c.y + ' ' + c.reason).join('|'); })()`);
+    const has = async (name, js, want) => { const r = await run(js); check(g, name, want instanceof RegExp ? want.test(r) : r === want, r || '无'); };
+    await has('飞线端点压异网络焊盘报错', `pad(3, 3, 'A'); pad(9, 3, 'B'); J([3, 3], [9, 3]).net = 'A'`, /^bad 9,3 飞线端点落在其他网络焊盘（B）$/);
+    await has('没设网络的飞线接通两个网络报错', `pad(3, 3, 'A'); pad(9, 3, 'B'); J([3, 3], [9, 3])`, /^bad 9,3 飞线把 A 和 B 接到了一起$/);
+    await has('飞线端点碰到异网络焊锡线报错', `pad(3, 3, 'A'); pad(5, 8, 'B'); S([5, 8], [12, 8]); J([3, 3], [9, 8])`, /^bad 9,8 飞线端点碰到其他网络焊锡线（B）$/);
+    await has('飞线跨过异网络、端点悬空都不报错', `pad(3, 3, 'A'); pad(6, 3, 'B'); J([3, 3], [9, 3]); J([15, 15], [20, 18])`, '');
+    await has('焊锡线压到未命名手动焊盘：黄色提醒', `pad(3, 3, 'A'); pad(6, 3, ''); S([3, 3], [9, 3])`, 'warn 6,3 焊锡线压到未命名焊盘');
+    check(g, '只有提醒时状态栏为黄色提醒', await p.ev(`(() => { const e = document.getElementById('statConflict'); return !e.hidden && e.classList.contains('is-warn') && e.textContent === '1 处提醒'; })()`));
+    await has('没设网络的焊锡线接通两个网络报错', `pad(3, 3, 'A'); pad(6, 3, 'B'); S([3, 3], [6, 3])`, /^bad 6,3 一条线接通了 A、B$/);
+    await has('焊锡线、飞线端点压禁布区报错，引脚落入为提醒', `b.addKeepout(5, 3, 2, 1); S([3, 3], [9, 3]); J([5, 3], [5, 9]); put('resistor', 6, 3)`, /^bad 5,3 焊锡线压到.*\|bad 6,3 焊锡线压到.*\|bad 5,3 飞线端点落在定位孔.*\|warn 6,3 元件引脚落在/);
+    await run(`pad(3, 3, 'A'); pad(9, 3, 'B'); pad(6, 6, ''); J([3, 3], [9, 3]); S([4, 6], [8, 6])`);
+    await p.click('#btnCheck');
+    const items = await p.ev(`[...document.querySelectorAll('button.check-item')].map((e) => e.className + ' ' + e.closest('.prop-section').querySelector('span').textContent)`);
+    check(g, '弹窗里短路与提醒分开显示', items.join('|') === 'check-item is-bad 短路 / 冲突|check-item is-warn 提醒', items.join('|'));
+    await sleep(250);
+    await p.shot('1280-check-levels');
+    await p.click('.check-item.is-warn');
+    check(g, '点提醒条目也能定位', await p.ev(`!document.getElementById('checkDlg').open && !!document.getElementById('locateMark')`));
+  }));
+
+  /* ------------------------------ 多选 / 复制粘贴 ------------------------------ */
+  section('多选', () => withPage(1440, 900, false, async (p) => {
+    const g = '多选';
+    const sel = () => p.ev(`(() => { const s = __perfboard.selection; return !s ? '' : s.type === 'multi' ? s.items.map((i) => i.type[0]).sort().join('') : s.type; })()`);
+    const box = async (a, b) => { const q = await p.ev(`__h.hole(${a})`), r = await p.ev(`__h.hole(${b})`); await p.drag(q, r); return r; };
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); put('resistor', 3, 3, { 1: 'A', 2: 'B' }); put('resistor', 3, 6, { 1: 'B', 2: 'C' }); put('led', 20, 15); b.addManualTrace('solder', [{ x: 7, y: 3 }, { x: 9, y: 3 }, { x: 9, y: 5 }, { x: 3, y: 5 }, { x: 3, y: 6 }]); b.setSelection(null); document.activeElement.blur(); })()`);
+    const end = await box('1,1', '11,8');
+    check(g, '拖动中显示框选范围并实时选中', await p.ev(`!!document.getElementById('areaPreview')`) && await sel() === 'cct', await sel());
+    await p.shot('1440-marquee');
+    await p.drop(end);
+    check(g, '框选 2 个元件 + 1 条走线，面板显示数量', await sel() === 'cct' && await p.ev(`document.querySelector('.prop-title strong').textContent === '已选 2 个元件' && ['rotate', 'duplicate', 'delete'].every((a) => document.querySelector('[data-act="' + a + '"]'))`));
+    const s0 = await p.ev(`JSON.stringify(__perfboard.state)`);
+    await p.drop(await box('4,3', '9,8'));
+    const pos = await p.ev(`__perfboard.state.components.map((c) => c.x + ',' + c.y).join(' ') + ' ' + __perfboard.state.traces[0].pts[0].x + ',' + __perfboard.state.traces[0].pts[0].y`);
+    check(g, '拖动其中一个，整组连同走线一起移动', pos === '8,8 8,11 20,15 12,8' && !(await p.ev(ATTACHED)).length, pos);
+    await p.key('f', 'KeyF', 70);
+    check(g, '整组旋转：相对位置正确、走线仍接在引脚上', await p.ev(`__perfboard.state.components.slice(0, 2).every((c) => c.rot === 90) && __perfboard.state.components[2].rot === 0`) && !(await p.ev(ATTACHED)).length, (await p.ev(ATTACHED)).join());
+    await p.ev(`__perfboard.undo(); __perfboard.undo()`);
+    check(g, '移动、旋转各占一步撤销', await p.ev(`JSON.stringify(__perfboard.state)`) === s0);
+    await p.hole(4, 3);
+    const shift = async (x, y) => { const q = await p.ev(`__h.hole(${x},${y})`); for (const type of ['mousePressed', 'mouseReleased']) await p.cdp('Input.dispatchMouseEvent', { type, ...q, button: 'left', clickCount: 1, modifiers: 8 }); await sleep(40); };
+    await shift(4, 6); await shift(20, 15);
+    const a = await sel(); await shift(4, 6); const b = await sel();
+    check(g, 'Shift + 点击加选、减选', a === 'ccc' && b === 'cc', `${a} → ${b}`);
+    await p.hole(15, 12);
+    check(g, '单击空白取消选择', await sel() === '');
+    await p.drop(await box('1,1', '11,8'));
+    await p.key('Delete', 'Delete', 46);
+    check(g, '整组删除，一次撤销还原', await p.ev(`__perfboard.state.components.length + '/' + __perfboard.state.traces.length`) === '1/0');
+    await p.ev(`__perfboard.undo()`);
+    check(g, '撤销后全部回来', await p.ev(`JSON.stringify(__perfboard.state)`) === s0);
+
+    // 复制粘贴
+    const comps = () => p.ev(`__perfboard.state.components.map((c) => c.ref + '@' + c.x + ',' + c.y).join(' ')`);
+    const noOverlap = `(() => { const cs = [...document.querySelectorAll('#layerComp .comp-frame')].map((e) => e.getBoundingClientRect()); return cs.every((a, i) => cs.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); })()`;
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(30, 20); put('resistor', 3, 3, { 1: 'A', 2: 'B' }); document.activeElement.blur(); })()`);
+    await p.key('d', 'KeyD', 68); await p.key('d', 'KeyD', 68);
+    check(g, 'D 复制：避开重叠、位号重编、网络保留', await p.ev(noOverlap) && /^R1@\S+ R2@\S+ R3@\S+$/.test(await comps()) && await p.ev(`Object.values(__perfboard.state.pads).filter((q) => q.net === 'A').length`) === 3, await comps());
+    const keyClip = async (key, code, vk, cmd) => { await p.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, modifiers: 2, commands: [cmd] }); await p.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers: 2 }); await sleep(60); };
+    await keyClip('c', 'KeyC', 67, 'copy');
+    const fire = (fill) => p.ev(`(() => { const d = new DataTransfer(); ${fill}; document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); return __perfboard.state.components.length; })()`);
+    check(g, 'Ctrl+C 有反馈，画布不变', await p.ev(`/已复制/.test(__toastLog.at(-1).text)`) && (await comps()).split(' ').length === 3);
+    const text = `d.setData('text/plain', JSON.stringify({ app: 'perfboard-clip', components: [{ ...__perfboard.state.components[0], nets: { 1: 'A' } }] }))`;
+    check(g, '粘贴元件内容 → 新增元件且不重叠', await fire(text) === 4 && await p.ev(noOverlap), await comps());
+    check(g, '粘贴无关文本不影响画布', await fire(`d.setData('text/plain', 'hello')`) === 4 && await fire(`d.setData('text/plain', '{"app":"perfboard-clip","components":[{"uid":1}]}')`) === 4);
+    await fire(`${text}; const c = document.createElement('canvas'); c.width = c.height = 2; const bin = atob(c.toDataURL('image/png').split(',')[1]); d.items.add(new File([Uint8Array.from(bin, (x) => x.charCodeAt(0))], 'a.png', { type: 'image/png' }))`);
+    await sleep(200);
+    check(g, '剪贴板有图片时仍走底图', await p.ev(`__perfboard.state.bg.data.startsWith('data:image/') && __perfboard.state.components.length === 4`));
+    await p.ev(`(() => { ${PUT} const b = __perfboard; b.testReset(8, 4); put('dip8', 0, 0); __toastLog.length = 0; b.duplicateSelection(); b.duplicateSelection(); })()`);
+    check(g, '没有空位时提示，不硬塞', await p.ev(`__perfboard.state.components.length === 2 && __toastLog.some((t) => t.error && /没有足够的空位/.test(t.text))`));
+  }));
+
+  /* ------------------------------ 触屏手势 ------------------------------ */
+  for (const [w, h, name] of [[390, 844, '竖屏'], [844, 390, '横屏']]) {
+    section(`触屏 ${name}`, () => withPage(w, h, true, async (p) => {
+      const g = `触屏 ${name}`;
+      const touch = (type, pts) => p.cdp('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      const at = async (x, y) => { const q = await p.ev(`__h.hole(${x},${y})`); return [q.x, q.y]; };
+      const zoom = () => p.ev(`__perfboard.zoom`);
+      const pinch = async (c, d0, d1) => { await touch('touchStart', [[c[0] - d0, c[1]]]); await touch('touchStart', [[c[0] - d0, c[1]], [c[0] + d0, c[1]]]); for (let i = 1; i <= 5; i++) { const d = d0 + (d1 - d0) * i / 5; await touch('touchMove', [[c[0] - d, c[1]], [c[0] + d, c[1]]]); } await touch('touchEnd', []); await sleep(80); };
+      check(g, '画布可视高度够用', await p.ev(`document.getElementById('canvasScroll').clientHeight`) >= 180, await p.ev(`document.getElementById('canvasScroll').clientHeight`));
+      await p.ev(`(() => { ${PUT} __perfboard.testReset(30, 20); put('dip8', 12, 8); __perfboard.setSelection(null); })()`);
+      const c = await at(14, 10), z0 = await zoom(), s0 = await p.ev(`JSON.stringify(__perfboard.state)`);
+      await pinch(c, 30, 150);
+      const z1 = await zoom(), c1 = await at(14, 10);
+      check(g, '双指放大画布，两指中心不动', Math.abs(z1 / z0 - 5) < 0.2 && Math.hypot(c1[0] - c[0], c1[1] - c[1]) < 4, `${z0.toFixed(2)} → ${z1.toFixed(2)}，偏移 ${Math.hypot(c1[0] - c[0], c1[1] - c[1]).toFixed(1)} px`);
+      check(g, '网页本身没有被缩放', await p.ev(`visualViewport.scale`) === 1);
+      check(g, '捏合不误改布局', await p.ev(`JSON.stringify(__perfboard.state)`) === s0);
+      await pinch(c, 150, 20); await pinch(c, 150, 20); await pinch(c, 150, 20);
+      check(g, '缩小到 5% 为止', await zoom() === 0.05, await zoom());
+      await p.ev(`__perfboard.setZoom(1.6)`);
+      const scroll = () => p.ev(`(() => { const e = document.getElementById('canvasScroll'); return [e.scrollLeft, e.scrollTop]; })()`);
+      const v = await p.ev(`(() => { const r = document.getElementById('canvasScroll').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+      await p.ev(`__perfboard.clearBoard()`);
+      const m = [v[0] + v[2] * 0.6, v[1] + v[3] * 0.6], b0 = await scroll();
+      await touch('touchStart', [m]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[m[0] - i * 12, m[1] - i * 8]]);
+      const b1 = await scroll(); await sleep(120); await touch('touchEnd', []); // 停住再抬手，不触发惯性
+      check(g, '单指拖空白平移画布', Math.abs(b1[0] - b0[0] - 60) < 2 && Math.abs(b1[1] - b0[1] - 40) < 2, `${b1[0] - b0[0]}, ${b1[1] - b0[1]}`);
+      // 触屏放置、画线、拖元件、拖折点
+      await p.ev(`__perfboard.testReset(30, 20); __perfboard.setZoom(1); document.getElementById('btnCoachClose').click()`);
+      const tapAt = async (x, y) => { const q = await at(x, y); await touch('touchStart', [q]); await touch('touchEnd', []); await sleep(60); };
+      const slide = async (a, b) => { const q = await at(...a), r = await at(...b); await touch('touchStart', [q]); for (const k of [0.4, 0.8, 1]) await touch('touchMove', [[q[0] + (r[0] - q[0]) * k, q[1] + (r[1] - q[1]) * k]]); await touch('touchEnd', []); await sleep(60); };
+      const near = await p.ev(`(() => { const r = document.getElementById('canvasScroll').getBoundingClientRect(); for (let y = 0; y < 20; y++) for (let x = 0; x < 30; x++) { const h = __h.hole(x, y); if (h.x > r.left + 20 && h.y > r.top + 20) return [x, y]; } })()`);
+      const [X, Y] = near;
+      await p.ev(`document.querySelector('[data-lib="resistor"]').click()`);
+      await tapAt(X, Y + 1);
+      await p.ev(`document.querySelector('[data-ctx="cancel"]').click()`);
+      check(g, '点一下放置元件', await p.ev(`__perfboard.state.components.map((c) => c.x + ',' + c.y).join()`) === `${X},${Y + 1}`);
+      await slide([X + 2, Y + 1], [X + 4, Y + 3]);
+      check(g, '拖动元件', await p.ev(`__perfboard.state.components.map((c) => c.x + ',' + c.y).join()`) === `${X + 2},${Y + 3}`);
+      await p.ev(`__perfboard.setTool('jumper')`);
+      await tapAt(X, Y); await tapAt(X + 6, Y);
+      await p.ev(`document.querySelector('[data-ctx="done"]').click(); __perfboard.setTool('select'); __perfboard.setSelection({ type: 'trace', uid: __perfboard.state.traces[0].uid })`);
+      await slide([X + 6, Y], [X + 6, Y + 1]);
+      check(g, '点选画线、拖动折点', await p.ev(`__perfboard.state.traces[0].pts.map((q) => q.x + ',' + q.y).join(' ')`) === `${X},${Y} ${X + 6},${Y + 1}`, await p.ev(`JSON.stringify(__perfboard.state.traces[0].pts)`));
+      // 第一根手指已经拖动了元件，第二根落下要还原
+      const s1 = await p.ev(`JSON.stringify(__perfboard.state)`), q = await at(X + 4, Y + 3);
+      await touch('touchStart', [q]); await touch('touchMove', [[q[0] + 60, q[1]]]); await touch('touchStart', [[q[0] + 60, q[1]], [q[0] + 120, q[1]]]); await touch('touchMove', [[q[0] + 50, q[1]], [q[0] + 140, q[1]]]); await touch('touchEnd', []);
+      check(g, '拖动中改成捏合：元件回到原位', await p.ev(`JSON.stringify(__perfboard.state)`) === s1);
+      await p.ev(`__perfboard.setZoom(0.6); __perfboard.setSelection(null)`);
+      const e0 = await at(X, Y + 6), e1 = await at(X + 12, Y - 0.4);
+      await touch('touchStart', [e0]); await sleep(560); await touch('touchMove', [[(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2]]); await touch('touchMove', [e1]); await touch('touchEnd', []);
+      check(g, '长按空白再拖动为框选', await p.ev(`(__perfboard.selection || {}).type`) === 'multi', await p.ev(`JSON.stringify(__perfboard.selection)`));
+      await p.shot(`touch-${name}`);
+    }));
+  }
+
+  /* ------------------------------ 弱缩放标注 ------------------------------ */
+  section('标注', () => withPage(1440, 900, false, async (p) => {
+    const g = '标注';
+    const info = () => p.ev(`(() => { const box = (e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, y: r.top + r.height * 0.22, b: r.bottom - r.height * 0.22, px: parseFloat(e.getAttribute('font-size')) * __perfboard.zoom }; }; const refs = [...document.querySelectorAll('#layerRef text')].map(box), pins = [...document.querySelectorAll('#layerPinNum text')].map(box), all = [...refs, ...pins]; const hit = []; all.forEach((a, i) => all.forEach((b, j) => { if (j > i && a.l < b.r - 1 && b.l < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1) hit.push(a.t + '×' + b.t); })); return { refs: refs.length, pins: pins.length, minRef: Math.min(...refs.map((r) => r.px)), minPin: Math.min(...pins.map((r) => r.px), 99), hit }; })()`);
+    await p.ev(`__h.demo()`);
+    for (const view of ['front', 'back']) {
+      await p.ev(`__perfboard.setViewMode('${view}')`);
+      for (const z of [1, 0.5, 0.4, 0.3]) {
+        await p.ev(`__perfboard.setZoom(${z})`);
+        const r = await info();
+        check(g, `${view} ${z * 100}%：位号全在、够大、互不重叠`, r.refs === 7 && r.minRef >= 7.4 && r.minPin >= 6.9 && !r.hit.length, `位号 ${r.refs} 个 ≥ ${r.minRef.toFixed(1)} px，编号 ${r.pins} 个；重叠 ${r.hit.join('、') || '无'}`);
+        if (z === 0.4) await p.shot(`1440-label-40-${view}`);
+      }
+    }
+    await p.ev(`(() => { const b = __perfboard; b.testReset(60, 40); for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) b.placeComponent(b.makeLib(['dip8', 'resistor', 'led', 'dip16'][(x + y) % 4]), x * 6 + 1, y * 5 + 1 > 36 ? 35 : y * 5 + 1, 0); b.setZoom(0.3); })()`);
+    const dense = await info();
+    check(g, '密集板 30%：不重叠成一团', !dense.hit.length, `位号 ${dense.refs}，编号 ${dense.pins}；重叠 ${dense.hit.slice(0, 5).join('、') || '无'}`);
+    await p.ev(`__h.demo()`);
+    await p.click('[data-label="showRefs"]'); await p.click('[data-label="showPins"]');
+    const off = await info();
+    await sleep(400); await p.load();
+    const again = await info();
+    check(g, '开关隐藏标注，刷新后保留', off.refs + off.pins === 0 && again.refs + again.pins === 0 && await p.ev(`document.querySelector('[data-label="showRefs"]').getAttribute('aria-pressed')`) === 'false');
+    await p.click('[data-label="showRefs"]');
+    check(g, '再点一次恢复', (await info()).refs === 7);
+  }));
+
+  /* ------------------------------ 缩略图导航 ------------------------------ */
+  section('缩略图', () => withPage(1440, 900, false, async (p) => {
+    const g = '缩略图';
+    await p.ev(`__h.demo()`);
+    const fill = await p.ev(`(() => { const r = __h.rect('#railView'), b = __h.rect('#miniRoot rect'); return Math.min(b.w / r.w, b.h / r.h); })()`);
+    check(g, '缩略图填满预览区', fill > 0.9, (fill * 100).toFixed(0) + '%');
+    // 视口框对应的板坐标 vs 主画布真实可视范围
+    const drift = () => p.ev(`(() => { const s = document.getElementById('boardSvg').getBoundingClientRect(), c = document.getElementById('canvasScroll'), r = c.getBoundingClientRect(), W = 68 + __perfboard.state.cols * 26, H = 60 + __perfboard.state.rows * 26, v = document.getElementById('miniViewport'); const n = (k) => +v.getAttribute(k); const x0 = Math.max(26, (r.left - s.left) / s.width * W), x1 = Math.min(W - 26, (r.left + c.clientWidth - s.left) / s.width * W), y0 = Math.max(22, (r.top - s.top) / s.height * H), y1 = Math.min(H - 22, (r.top + c.clientHeight - s.top) / s.height * H); return Math.max(Math.abs(n('x') - x0), Math.abs(n('y') - y0), Math.abs(n('x') + n('width') - x1), Math.abs(n('y') + n('height') - y1)); })()`);
+    for (const view of ['front', 'back']) {
+      await p.ev(`__perfboard.setViewMode('${view}'); __perfboard.setZoom(2.2); (() => { const s = document.getElementById('canvasScroll'); s.scrollLeft = 120; s.scrollTop = 80; })()`);
+      await sleep(80);
+      check(g, `${view}：滚动、缩放后视口框准确`, await drift() < 3, (await drift()).toFixed(1));
+      // 点缩略图上 24 列 13 行附近：按屏幕位置取点
+      const [cx, cy] = view === 'front' ? [24, 12] : [5, 12];
+      const pt = await p.ev(`(() => { const b = __h.rect('#miniRoot rect'), s = __perfboard.state; let x = (${cx} + 0.5) / s.cols; if (s.viewMode === 'back') x = 1 - x; return { x: b.l + b.w * x, y: b.t + b.h * (${cy} + 0.5) / s.rows }; })()`);
+      const v0 = await p.ev(`__h.inView(__h.hole(${cx}, ${cy}), 10)`);
+      await p.clickAt(pt.x, pt.y);
+      check(g, `${view}：点哪里滚到哪里`, !v0 && await p.ev(`__h.inView(__h.hole(${cx}, ${cy}), 10)`));
+      if (view === 'back') await p.shot('1440-mini-back');
+      const v = await p.ev(`__h.rect('#miniViewport')`), from = { x: (v.l + v.r) / 2, y: (v.t + v.b) / 2 }, sx = await p.ev(`document.getElementById('canvasScroll').scrollLeft`);
+      const dir = -30, to = { x: from.x + dir, y: from.y };
+      await p.drag(from, to); await p.drop(to);
+      const v2 = await p.ev(`__h.rect('#miniViewport')`);
+      check(g, `${view}：拖动视口框平移主画布`, Math.abs(v2.l - v.l - dir) < 3 && await p.ev(`document.getElementById('canvasScroll').scrollLeft`) !== sx, `${(v2.l - v.l).toFixed(1)} px`);
+    }
+  }));
+
+  /* ------------------------------ 导出 ------------------------------ */
+  section('导出', () => withPage(1440, 900, false, async (p) => {
+    const g = '导出';
+    await p.ev(`__h.demo()`);
+    await p.ev(`__perfboard.addKeepout(0, 0, 2, 2); __perfboard.setPadNet('28,14', '=1+1'); __perfboard.setViewMode('front')`);
+    const saved = async (btn, ext) => { const had = new Set(fs.readdirSync(downloads)); await p.ev(`document.getElementById('${btn}').click()`); for (let i = 0; i < 40; i++) { await sleep(100); const n = fs.readdirSync(downloads).find((x) => x.endsWith(ext) && !had.has(x)); if (n) return fs.readFileSync(path.join(downloads, n), 'utf8'); } return ''; };
+    const s = await saved('btnExportSvg', '.svg');
+    check(g, 'SVG：实际尺寸、无外链、无脚本', /width="82\.843mm"/.test(s) && !/href="https?:|<script/.test(s), (s.match(/width="[^"]+mm" height="[^"]+"/) || [''])[0]);
+    const ok = await p.ev(`(async () => { const d = new DOMParser().parseFromString(${JSON.stringify(s)}, 'image/svg+xml'); if (d.querySelector('parsererror')) return 'XML 错误'; const ids = ['layerComp', 'layerSolder', 'layerPad', 'layerRef', 'layerKeepout'].filter((i) => !d.getElementById(i).childElementCount); return ids.join() + (d.getElementById('layerOverlay') ? ' 含界面标记' : ''); })()`);
+    check(g, 'SVG：合法 XML，图层齐全，不含选中标记', ok === '', ok);
+    const back = await p.ev(`(async () => { const b = __perfboard, svg = b.boardDocSVG({ view: 'back' }); const d = new DOMParser().parseFromString(svg, 'image/svg+xml'); const ts = [...d.querySelectorAll('#layerRef text')]; return ts.length === 7 && ts.every((t) => /^matrix\\(-1 0 0 1/.test(t.getAttribute('transform'))) && b.state.viewMode === 'front'; })()`);
+    check(g, '背面导出：文字用属性翻正，其他软件打开也正读；不影响当前视图', back);
+    const csv = await saved('btnExportParts', '.csv');
+    const need = ['洞洞板焊接清单', '板子规格', '元件表', 'U1,DIP-8 芯片,4×4', '走线统计', '焊锡线,11,114,289.6', '飞线,3,30,76.2', '检查摘要', '短路 / 冲突,0', '未连通网络,0', '定位孔 / 禁布区', '1,1,2×2'];
+    check(g, '焊接清单内容完整', need.every((k) => csv.includes(k)) && csv.charCodeAt(0) === 0xfeff, need.filter((k) => !csv.includes(k)).join('、') + (csv.match(/短路 \/ 冲突[\s\S]{0,120}/) || [''])[0].replace(/\s+/g, ' ') || csv.split('\n').length + ' 行');
+    check(g, '清单里没有公式注入', !/(^|,)=1\+1/m.test(csv));
+    // 打印：两页、1:1
+    const pv = await p.ev(`(async () => { const r = __perfboard.buildPrintView(); await Promise.all([...r.querySelectorAll('img')].map((i) => i.decode())); return { n: r.querySelectorAll('.print-page').length, t: [...r.querySelectorAll('h1')].map((e) => e.textContent).join('|'), txt: r.querySelector('header').textContent }; })()`);
+    check(g, '打印视图：正面 + 背面两页，带日期与统计', pv.n === 2 && pv.t === '洞洞板 · 正面接线图|洞洞板 · 背面走线图' && /30 列 × 16 行.*76\.2 × 40\.6 mm.*7 个元件/s.test(pv.txt), pv.txt.replace(/\s+/g, ' '));
+    await p.setScheme('light', 'print');
+    const mm = await p.ev(`(() => { const i = __h.rect('.print-page img'), f = __h.rect('.print-page footer i'); return [i.w / 96 * 25.4, f.w / 96 * 25.4, getComputedStyle(document.querySelector('.appbar')).display]; })()`);
+    check(g, '打印 1:1：1 格 = 2.54 mm，标尺 50 mm，界面不打印', Math.abs(mm[0] - (68 + 780) / 26 * 2.54) < 0.1 && Math.abs(mm[1] - 50) < 0.1 && mm[2] === 'none', mm.join(' / '));
+    const pdf = Buffer.from((await p.cdp('Page.printToPDF', { preferCSSPageSize: true, printBackground: true })).data, 'base64');
+    const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+    if (shotDir) fs.writeFileSync(path.join(shotDir, 'print.pdf'), pdf);
+    check(g, '实际打印正好 2 页', pages === 2, pages);
+    await p.setScheme('light');
+    const colors = await p.ev(`(() => { const b = __perfboard, f = (o) => b.boardDocSVG(o).match(/id="pcbBoardGrad"[^>]*><stop offset="0" stop-color="([^"]+)/)[1]; const out = [f()]; b.setBoardTheme('classic'); out.push(f()); b.setExportTheme('dark'); out.push(f()); b.setExportTheme('light'); out.push(f()); b.setExportTheme('current'); b.setBoardTheme('auto'); return out.join(); })()`);
+    check(g, '导出配色：默认跟当前板面，可指定浅色 / 深色', colors === '#f5f7f4,#f9f2e0,#2e363e,#f5f7f4', colors);
+    check(g, '文件区按钮不超过两行', await p.ev(`new Set([...document.querySelectorAll('.file-grid button')].map((e) => Math.round(e.getBoundingClientRect().top))).size`) === 2);
+  }));
+
+  /* ------------------------------ 定位孔 / 禁布区、单网重布 ------------------------------ */
+  section('禁布区', () => withPage(1440, 900, false, async (p) => {
+    const g = '禁布区';
+    await p.ev(`__perfboard.testReset(30, 20); document.activeElement.blur(); __perfboard.setPadNet('5,10', 'A'); __perfboard.setPadNet('20,10', 'A')`);
+    await p.key('y', 'KeyY', 89);
+    await p.hole(2, 2);
+    const a = await p.ev(`__h.hole(12, 8)`), b = await p.ev(`__h.hole(14, 12)`);
+    await p.drag(a, b); await p.drop(b);
+    const ks = await p.ev(`__perfboard.state.keepouts.map((k) => [k.x, k.y, k.w, k.h].join()).join(' ')`);
+    check(g, '点一下标定位孔、拖动框禁布区', ks === '2,2,1,1 12,8,3,5', ks);
+    await p.hole(2, 2);
+    check(g, '同一位置不重复叠加', await p.ev(`__perfboard.state.keepouts.length`) === 2);
+    await p.ev(`__perfboard.autoRoute()`);
+    const path1 = await p.ev(`(() => { const s = __perfboard.state, t = s.traces[0]; return s.traces.length === 1 && t.kind === 'solder' && !__perfboard.conflicts.length && t.pts.length > 2; })()`);
+    check(g, '自动布线绕开禁布区', path1);
+    await p.shot('1440-keepout');
+    await p.key('q', 'KeyQ', 81);
+    await p.hole(13, 9);
+    check(g, '可选中', await p.ev(`(__perfboard.selection || {}).type === 'keepout' && document.querySelector('.prop-title strong').textContent === '禁布区 3 × 5'`));
+    await p.drop(await (async () => { const f = await p.ev(`__h.hole(13, 9)`), t = await p.ev(`__h.hole(23, 5)`); await p.drag(f, t); return t; })());
+    check(g, '可拖动', await p.ev(`__perfboard.state.keepouts[1].x + ',' + __perfboard.state.keepouts[1].y`) === '22,4');
+    await sleep(400); await p.load();
+    check(g, '刷新后保留', await p.ev(`__perfboard.state.keepouts.length`) === 2);
+    check(g, '工程文件往返一致', await p.ev(`(async () => { const j = JSON.stringify(__perfboard.state); __perfboard.testReset(30, 20); await __perfboard.importJSONFile(new File([j], 'a.json')); return JSON.stringify(__perfboard.state) === j; })()`));
+    await p.hole(23, 5); await p.key('Delete', 'Delete', 46);
+    check(g, '可删除', await p.ev(`__perfboard.state.keepouts.length`) === 1);
+    check(g, '旧存档没有新字段也能打开', await p.ev(`(async () => { await __h.demo(); const s = __perfboard.state; return s.keepouts.length === 0 && s.boardTheme === 'auto' && s.showRefs && s.showPins; })()`));
+    check(g, '坏数据被过滤', await p.ev(`(async () => { __perfboard.testReset(30, 20); await __perfboard.importJSONFile(new File([JSON.stringify({ cols: 30, rows: 20, libOverrides: {}, boardTheme: 'x', keepouts: [null, 3, { x: 1, y: 1, w: 99, h: 1 }, { x: 'a', y: 1, w: 1, h: 1 }, { x: 1, y: 1, w: 1, h: 1 }] })], 'a.json')); return __perfboard.state.keepouts.length === 1 && __perfboard.state.boardTheme === 'auto'; })()`));
+    // 单网重布
+    await p.ev(`__h.demo()`);
+    await p.ev(`__perfboard.autoRoute(); __toastLog.length = 0`);
+    const others = `JSON.stringify(__perfboard.state.traces.filter((t) => t.net !== 'GND').map(({ uid, pts }) => [uid, pts]).sort())`;
+    const o0 = await p.ev(others), g0 = await p.ev(`__perfboard.state.traces.filter((t) => t.net === 'GND').map((t) => t.uid).join()`);
+    await p.click('[data-net-route="GND"]');
+    const g1 = await p.ev(`__perfboard.state.traces.filter((t) => t.net === 'GND').map((t) => t.uid).join()`);
+    check(g, '只重布一个网络，其他网络原样保留', await p.ev(others) === o0 && g1 && g1 !== g0 && !(await p.ev(`__perfboard.conflicts.length`)));
+    check(g, '重布后提示条数与总长', await p.ev(`/^GND 已重布：\\d+ 条焊锡线.*总长 ≈ [\\d.]+ mm/.test(__toastLog.at(-1).text)`), await p.ev(`__toastLog.at(-1).text`));
+  }));
+
+  /* ------------------------------ 板面主题与走线对比度 ------------------------------ */
+  section('板面', () => withPage(1440, 900, false, async (p) => {
+    const g = '板面';
+    await p.ev(`(() => { const b = __perfboard; b.testReset(30, 20); 'GND,OUT,LED_A,VCC,SCL,SDA,TX,RX,BST,IN,SW,EN,FB,3V3,X1,X2'.split(',').forEach((n, i) => { b.setPadNet('3,' + (i + 2), n); b.setPadNet('12,' + (i + 2), n); b.addManualTrace('solder', [{ x: 3, y: i + 2 }, { x: 12, y: i + 2 }]); }); b.addManualTrace('jumper', [{ x: 20, y: 3 }, { x: 26, y: 9 }]); b.setSelection(null); })()`);
+    const seen = new Set();
+    for (const t of ['light', 'classic', 'dark']) {
+      await p.click(`[data-board-theme="${t}"]`);
+      for (const view of ['front', 'back']) {
+        const r = await p.ev(`(() => { const b = __perfboard; b.setViewMode('${view}'); const faces = [...document.querySelectorAll('#${view === 'front' ? 'pcbBoardGrad' : 'pcbBoardBack'} stop')].map((e) => __h.rgb(e.getAttribute('stop-color'))); const min = (c) => Math.min(...faces.map((x) => __h.ratio(__h.rgb(c), x))); const lines = [...document.querySelectorAll('.trace-solder')].map((e) => [min(e.querySelectorAll('path')[1].getAttribute('stroke')), e.querySelector('title').textContent]); const low = lines.filter((x) => x[0] < 3); const fly = min(document.querySelectorAll('.trace-jumper path')[1].getAttribute('stroke')); const hole = min(document.querySelector('#pcbHoles circle').getAttribute('fill')); b.setSolderColor('copper'); const cu = min(document.querySelector('.trace-solder').querySelectorAll('path')[1].getAttribute('stroke')); b.setSolderColor('multi'); return { n: lines.length, min: Math.min(...lines.map((x) => x[0])), low: low.map((x) => x[1]), fly, cu, hole, face: document.querySelector('#pcbBoardGrad stop').getAttribute('stop-color'), mini: document.querySelector('#miniRoot rect').getAttribute('fill') }; })()`);
+        seen.add(r.face + r.mini);
+        check(g, `${t} ${view}：16 色焊锡线、铜色、飞线对板面 ≥ 3:1`, r.n === 16 && !r.low.length && r.cu >= 3 && r.fly >= 3, `焊锡 ${r.min.toFixed(2)} / 铜 ${r.cu.toFixed(2)} / 飞线 ${r.fly.toFixed(2)}`);
+        if (view === 'front') check(g, `${t}：孔位不抢眼（对板面 < 2）`, r.hole < 2, r.hole.toFixed(2));
+      }
+      await p.shot(`1440-board-${t}`);
+    }
+    check(g, '三套板面主画布与缩略图同步切换', seen.size === 3);
+    await sleep(400); await p.load();
+    check(g, '选择随布局保存', await p.ev(`__perfboard.state.boardTheme`) === 'dark');
+  }));
+
+  /* ------------------------------ 深色界面 ------------------------------ */
+  // 深色下仍然大面积发亮的元素：背景合成后亮度偏高、面积大于 1500 px²
+  const LEAKS = `(() => { const out = []; document.querySelectorAll('body *').forEach((e) => { if (e.closest('svg') && e.tagName !== 'svg') return; const r = e.getBoundingClientRect(); if (r.width * r.height < 1500 || getComputedStyle(e).visibility === 'hidden') return; const v = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).map(Number); if ((v[3] ?? 1) < 0.5) return; if (__h.lum(v) > 0.22) out.push((e.id || e.className || e.tagName) + ' ' + v.join()); }); return [...new Set(out)]; })()`;
+  section('深色', () => withPage(1440, 900, false, async (p) => {
+    const g = '深色';
+    const theme = () => p.ev(`document.documentElement.dataset.theme`);
+    check(g, '默认跟随系统（系统为深色）', await theme() === 'dark' && await p.ev(`document.querySelector('[data-ui-theme="system"]').getAttribute('aria-pressed')`) === 'true');
+    await p.setScheme('light'); await sleep(80); const l = await theme(); await p.setScheme('dark'); await sleep(80);
+    check(g, '系统切换时实时跟随', l === 'light' && await theme() === 'dark');
+    check(g, '自动板面在深色界面下为深色', await p.ev(`document.querySelector('#pcbBoardGrad stop').getAttribute('stop-color')`) === '#2e363e');
+    const scan = async (name) => { await sleep(260); const r = await p.ev(`__h.contrast()`), k = await p.ev(LEAKS); check(g, `对比度 AA：${name}（${r.n} 处）`, !r.bad.length, r.bad.slice(0, 8).join('；')); check(g, `没有漏白：${name}`, !k.length, k.slice(0, 6).join('；')); };
+    await scan('空板');
+    await p.shot('dark-empty');
+    await p.click('[data-tool="pad"]'); await scan('焊盘工具');
+    await p.ev(`__perfboard.setTool('select'); __h.demo()`); await sleep(350); await scan('元件属性');
+    await p.shot('dark-demo-back');
+    await p.ev(`__perfboard.setViewMode('front'); document.querySelector('[data-net-row="GND"]').click()`); await scan('正面 + 网络高亮');
+    await p.shot('dark-demo-front');
+    await p.ev(`__perfboard.setSelection({ type: 'trace', uid: __perfboard.state.traces[0].uid })`); await scan('选中走线');
+    await p.ev(`__perfboard.selectAll()`); await scan('多选');
+    await p.ev(`(() => { const b = __perfboard; b.addKeepout(27, 1, 2, 2); b.setPadNet('1,1', ''); b.addManualTrace('solder', [{ x: 0, y: 1 }, { x: 4, y: 1 }]); b.addManualTrace('solder', [{ x: 28, y: 0 }, { x: 28, y: 4 }]); })()`);
+    await scan('禁布区选中 + 状态栏冲突');
+    await p.click('#btnCheck'); await scan('设计检查弹窗'); await p.shot('dark-check');
+    await p.ev(`document.getElementById('checkDlg').close(); document.getElementById('btnCustom').click()`); await scan('元件编辑弹窗');
+    await p.ev(`document.getElementById('btnCustomCancel').click(); document.querySelector('[data-net-edit="THR"]').click(); document.getElementById('netNewName').value = 'OUT'; document.getElementById('btnNetSave').click()`); await scan('网络合并弹窗');
+    await p.ev(`document.getElementById('netDlg').close(); document.getElementById('btnReset').click()`); await scan('确认弹窗');
+    await p.ev(`document.getElementById('btnConfirmNo').click()`);
+    const marks = await p.ev(`(() => { const face = __h.rgb('#2e363e'), c = (s, a) => __h.ratio(__h.rgb(document.querySelector(s).getAttribute(a)), face); return { ref: c('#layerRef text', 'fill'), ruler: __h.ratio(__h.rgb(document.querySelector('#layerRuler text').getAttribute('fill')), __h.rgb(getComputedStyle(document.querySelector('.stage')).backgroundColor)), bad: c('.conflict-bad circle', 'stroke'), warn: c('.conflict-warn circle', 'stroke') }; })()`);
+    check(g, '画布标注在深色板面上清楚：位号、标尺 ≥ 4.5，冲突圈 ≥ 3', marks.ref >= 4.5 && marks.ruler >= 4.5 && marks.bad >= 3 && marks.warn >= 3, Object.entries(marks).map(([k, v]) => k + ' ' + v.toFixed(1)).join(' / '));
+    await p.click('[data-ui-theme="light"]');
+    check(g, '手动选浅色，板面与缩略图同步', await theme() === 'light' && await p.ev(`document.querySelector('#pcbBoardGrad stop').getAttribute('stop-color') === '#f5f7f4' && document.querySelector('#miniRoot rect').getAttribute('fill') === '#e9ede8'`));
+    await p.load();
+    check(g, '刷新后保留选择', await theme() === 'light');
+    await p.click('[data-ui-theme="dark"]'); await p.setScheme('light'); await p.load();
+    check(g, '手动选深色，系统为浅色时仍是深色', await theme() === 'dark');
+  }, 'dark'));
+  section('深色 手机', () => withPage(390, 844, true, async (p) => {
+    const g = '深色 手机';
+    await p.ev(`__h.demo()`);
+    const scan = async (name) => { await sleep(400); const r = await p.ev(`__h.contrast()`), k = await p.ev(LEAKS); check(g, `${name}：对比度达标、没有漏白（${r.n} 处）`, !r.bad.length && !k.length, [...r.bad, ...k].slice(0, 8).join('；')); };
+    await scan('主界面');
+    await p.shot('dark-390');
+    await p.click('#btnOpenInspector'); await scan('属性抽屉');
+    await p.click('.drawer-nav button:nth-child(4)'); await sleep(200); await p.shot('dark-390-file');
+    await p.ev(`document.getElementById('scrim').click()`); await sleep(300);
+    await p.click('#btnOpenLib'); await scan('元件库抽屉');
+    await p.shot('dark-390-lib');
+    await p.ev(`document.getElementById('scrim').click()`); await sleep(300);
+    await p.ev(`document.getElementById('btnSideRail').click()`); await scan('侧板');
+    await p.shot('dark-390-rail');
+    await p.ev(`document.getElementById('btnRailClose').click()`);
+    const seq = [];
+    for (let i = 0; i < 3; i++) { await p.click('[data-ui-theme][aria-pressed="true"]'); seq.push(await p.ev(`document.documentElement.dataset.theme`)); }
+    check(g, '手机上点一下依次切换三档', seq.join() === 'light,dark,dark', seq.join());
+  }, 'dark'));
+
   await runJobs();
   check('控制台', '全程无报错', !errorsLog.length, errorsLog.slice(0, 3).join(' | '));
 } finally {

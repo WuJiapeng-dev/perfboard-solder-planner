@@ -7,15 +7,6 @@ const canvasScroll = document.getElementById('canvasScroll');
 const zoomValueEl = document.getElementById('zoomValue');
 
 const f = (n) => Math.round(n * 100) / 100;
-const C = {
-  board: '#f3ecdd',
-  copper: '#b87333',
-  copperDark: '#7a4214',
-  copperLight: '#d8a56b',
-  chip: '#333b47',
-  ink: '#334155'
-};
-
 function lineSVG(x1, y1, x2, y2, stroke, width, extra = '') {
   return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
 }
@@ -25,8 +16,13 @@ function circleSVG(cx, cy, r, fill, extra = '') {
 function rectSVG(x, y, w, h, r, fill, extra = '') {
   return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}" fill="${fill}" ${extra}/>`;
 }
+let plainText = false;   // 画元件库缩略图时不镜像文字
+/** 背面视图整体左右镜像，文字绕自己的锚点再翻一次，保证还能正着读 */
 function textSVG(x, y, str, opts = {}) {
+  const flip = state.viewMode === 'back' && !plainText;
+  if (flip && opts.anchor === 'end') opts = { ...opts, anchor: 'start' };
   const attrs = [
+    flip ? `transform="matrix(-1 0 0 1 ${f(x * 2)} 0)"` : '',
     `x="${f(x)}"`, `y="${f(y)}"`,
     `font-size="${opts.size || 10}"`,
     opts.weight ? `font-weight="${opts.weight}"` : '',
@@ -43,24 +39,16 @@ function textSVG(x, y, str, opts = {}) {
 
 const SVG_CSS = `
 #boardSvg { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; }
-#boardSvg[data-view="back"] .board-face { fill: url(#pcbBoardBack); }
-#boardSvg[data-view="back"] .holes { fill: url(#pcbHolesBack); }
 #boardSvg .comp { cursor: inherit; }
-#boardSvg .comp:hover .comp-frame { stroke: rgba(37, 99, 235, 0.45); stroke-width: 1.4; }
+#boardSvg .comp:hover .comp-frame { stroke: #818cf8; stroke-width: 1.4; }
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
 #boardSvg[data-view="back"] #layerWire { display: none; }
-/* 背面视图整体左右镜像；文字再翻一次，保证数字和编号还能正着读 */
-#boardSvg[data-view="back"] #mirrorRoot text {
-  transform: scaleX(-1);
-  transform-box: fill-box;
-  transform-origin: center;
-}
 #boardSvg .wire-link { pointer-events: none; }
-#boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
+#boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="keepout"], #boardSvg[data-tool="place"] { cursor: crosshair; }
 #boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
 #boardSvg[data-tool="select"] .comp { cursor: move; }
-#boardSvg[data-tool="select"] .trace { cursor: move; }
+#boardSvg[data-tool="select"] .trace, #boardSvg[data-tool="select"] .keepout { cursor: move; }
 #boardSvg .vertex { cursor: grab; }
 #boardSvg .vertex:active { cursor: grabbing; }
 #boardSvg text { user-select: none; }
@@ -71,27 +59,43 @@ const SVG_CSS = `
 
 /* ------------------------------ 外壳 / 板面 ------------------------------ */
 
+const LAYERS = ['Ruler', 'Keepout', 'Solder', 'Comp', 'Wire', 'Pad', 'PinNum', 'Ref', 'Jumper'];
+
 function buildShell() {
   const W = gridW(), H = gridH();
   boardSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   boardSvg.setAttribute('width', W);
   boardSvg.setAttribute('height', H);
   boardSvg.setAttribute('aria-label', `洞洞板 ${state.cols} 列 × ${state.rows} 行`);
-  boardSvg.innerHTML = `
-    <defs>${svgDefs()}</defs>
-    <style>${SVG_CSS}</style>
-    <g id="mirrorRoot">
-      ${boardLayerSVG()}
-      <g id="layerSolder"></g>
-      <g id="layerComp"></g>
-      <g id="layerWire"></g>
-      <g id="layerPad"></g>
-      <g id="layerPinNum"></g>
-      <g id="layerJumper"></g>
-      <g id="layerOverlay"></g>
-    </g>
-  `;
+  boardSvg.innerHTML = `<defs>${svgDefs()}</defs><style>${SVG_CSS}</style><g id="mirrorRoot">${boardLayerSVG()}${
+    LAYERS.map((n) => `<g id="layer${n}"></g>`).join('')}<g id="layerOverlay"></g></g>`;
+  document.documentElement.style.setProperty('--board', look().face[1]);
   applyZoomSize();
+}
+
+/** 各图层的内容；主画布逐层更新，导出和打印拼成一份完整的 SVG */
+function layerContent() {
+  refreshNetColors();
+  const labels = layoutLabels();
+  const traces = (kind) => state.traces.filter((t) => t.kind === kind).map(traceSVG).join('');
+  return {
+    Ruler: rulerSVG(),
+    Keepout: state.keepouts.map(keepoutSVG).join(''),
+    Solder: traces('solder'),
+    Comp: state.components.map(compSVG).join(''),
+    Wire: state.viewMode === 'front' ? wireLayerSVG() : '',
+    Pad: padsSVG(),
+    PinNum: labels.pins,
+    Ref: labels.refs,
+    Jumper: traces('jumper')
+  };
+}
+
+function boardMarkup() {
+  const c = layerContent();
+  const flip = state.viewMode === 'back' ? ` transform="translate(${gridW()} 0) scale(-1 1)"` : '';
+  return `<defs>${svgDefs()}</defs><style>${SVG_CSS}</style><g id="mirrorRoot"${flip}>${boardLayerSVG()}${
+    LAYERS.map((n) => `<g id="layer${n}"${n === 'Comp' ? ` opacity="${state.compOpacity / 100}"` : ''}>${c[n]}</g>`).join('')}</g>`;
 }
 
 function gradSVG(id, stops, attrs = 'x1="0" y1="0" x2="0" y2="1"', tag = 'linearGradient') {
@@ -103,15 +107,16 @@ function svgDefs() {
   const radial = (id, stops, attrs = dome) => gradSVG(id, stops, attrs, 'radialGradient');
   const c = PITCH / 2;
   // 孔位图案：正面铜环较淡，背面（焊接面）铜环明显；整板只用一个矩形平铺
-  const holes = (id, ring, edge, op) => `<pattern id="${id}" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${MX}" y="${MY}">
-    <path d="M${PITCH} 0V${PITCH}H0" fill="none" stroke="#b89f6c" stroke-width="0.6" opacity="0.22"/>
-    <circle cx="${c}" cy="${c}" r="6.6" fill="${ring}" stroke="${edge}" stroke-width="0.7" opacity="${op}"/>
-    <circle cx="${c}" cy="${c}" r="${HOLE_R}" fill="#5b4a33"/>
-    <path d="M${c - 2.6} ${c + 1.7}A${HOLE_R} ${HOLE_R} 0 0 0 ${c + 2.6} ${c + 1.7}" fill="none" stroke="#fff6df" stroke-width="0.9" opacity="0.7"/>
+  const B = look();
+  const holes = (id, ring, edge) => `<pattern id="${id}" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${MX}" y="${MY}">
+    <path d="M${PITCH} 0V${PITCH}H0" fill="none" stroke="${B.grid}" stroke-width="0.6" opacity="0.2"/>
+    <circle cx="${c}" cy="${c}" r="6.6" fill="${ring}" stroke="${edge}" stroke-width="0.7"/>
+    <circle cx="${c}" cy="${c}" r="${HOLE_R}" fill="${B.hole}"/>
+    <path d="M${c - 2.6} ${c + 1.7}A${HOLE_R} ${HOLE_R} 0 0 0 ${c + 2.6} ${c + 1.7}" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="${B.lip}"/>
   </pattern>`;
   return [
-    gradSVG('pcbBoardGrad', [[0, '#f9f2e0'], [1, '#eee1c4']], 'x1="0" y1="0" x2="0.3" y2="1"'),
-    gradSVG('pcbBoardBack', [[0, '#f6ebd2'], [1, '#ead9b6']], 'x1="0" y1="0" x2="0.3" y2="1"'),
+    gradSVG('pcbBoardGrad', [[0, B.face[0]], [1, B.face[1]]], 'x1="0" y1="0" x2="0.3" y2="1"'),
+    gradSVG('pcbBoardBack', [[0, B.back[0]], [1, B.back[1]]], 'x1="0" y1="0" x2="0.3" y2="1"'),
     radial('pcbPadGrad', [[0, '#eebd84'], [0.55, '#c98544'], [1, '#9c5920']], 'cx="0.35" cy="0.3" r="0.85"'),
     // 元件材质
     gradSVG('mChip', [[0, '#4a525e'], [0.12, '#363d48'], [0.88, '#262c35'], [1, '#1a1f26']]),
@@ -131,12 +136,13 @@ function svgDefs() {
     radial('mMilk', [[0, '#ffffff'], [0.6, '#e6ebf2'], [1, '#a5b0bf']]),
     gradSVG('mTwoTone', [[0, '#e5403c'], [0.42, '#f38a7c'], [0.58, '#8fd694'], [1, '#22913f']], 'x1="0" y1="0" x2="1" y2="0"'),
     `<pattern id="pcbHatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-      <rect width="8" height="8" fill="#e8eefb" opacity="0.55"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7d93bd" stroke-width="1.6" opacity="0.4"/></pattern>`,
-    holes('pcbHoles', '#dcb888', '#b98a52', 0.42),
-    holes('pcbHolesBack', '#d59a5c', '#935a24', 0.95),
+      <rect width="8" height="8" fill="${B.halo}" opacity="0.55"/><line x1="0" y1="0" x2="0" y2="8" stroke="#7d93bd" stroke-width="1.6" opacity="0.4"/></pattern>`,
+    holes('pcbHoles', B.ring, B.ringEdge),
+    holes('pcbHolesBack', B.ringB, B.ringBEdge),
+    `<pattern id="pcbKeep" width="9" height="9" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="9" stroke="${B.bad}" stroke-width="2.4" opacity="0.32"/></pattern>`,
     `<clipPath id="pcbBoardClip"><rect x="${MX}" y="${MY}" width="${state.cols * PITCH}" height="${state.rows * PITCH}" rx="4"/></clipPath>`,
     `<filter id="pcbShadow" x="-8%" y="-8%" width="116%" height="126%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#4a3a1c" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#1a202a" flood-opacity="0.2"/>
       <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#1f2a3d" flood-opacity="0.18"/>
     </filter>`
   ].join('');
@@ -145,11 +151,12 @@ function svgDefs() {
 function boardLayerSVG() {
   const x = MX, y = MY, w = state.cols * PITCH, h = state.rows * PITCH;
   const E = 7; // 板边比孔位区多出的宽度
+  const B = look(), back = state.viewMode === 'back' ? 1 : 0;
   const parts = [
     // 板厚 + 板面 + 边缘高光
-    `<rect x="${x - E}" y="${y - E + 3}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="#b99c66" filter="url(#pcbShadow)"/>`,
-    `<rect class="board-face" x="${x - E}" y="${y - E}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="url(#pcbBoardGrad)" stroke="#c6ab76" stroke-width="1"/>`,
-    `<rect x="${x - E + 1.6}" y="${y - E + 1.6}" width="${w + E * 2 - 3.2}" height="${h + E * 2 - 3.2}" rx="7.6" fill="none" stroke="#fffaf0" stroke-width="1.3" opacity="0.85"/>`
+    `<rect x="${x - E}" y="${y - E + 3}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="${B.side}" filter="url(#pcbShadow)"/>`,
+    `<rect class="board-face" x="${x - E}" y="${y - E}" width="${w + E * 2}" height="${h + E * 2}" rx="9" fill="url(#${['pcbBoardGrad', 'pcbBoardBack'][back]})" stroke="${B.rim}" stroke-width="1"/>`,
+    `<rect x="${x - E + 1.6}" y="${y - E + 1.6}" width="${w + E * 2 - 3.2}" height="${h + E * 2 - 3.2}" rx="7.6" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="${B.gloss}"/>`
   ];
   if (state.bg.data) {
     parts.push(`<g id="pcbBgImage" clip-path="url(#pcbBoardClip)" opacity="${f(state.bg.opacity)}">
@@ -157,22 +164,19 @@ function boardLayerSVG() {
     </g>`);
   }
   // 孔位：用图案平铺，250×100 也只是一个 rect，不生成上万个节点
-  parts.push(`<rect class="holes" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#pcbHoles)" aria-hidden="true"/>`);
+  parts.push(`<rect class="holes" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${['pcbHoles', 'pcbHolesBack'][back]})" aria-hidden="true"/>`);
 
-  // 标尺：每 5 格一个数字
-  const marks = [];
-  for (let gx = 0; gx < state.cols; gx++) {
-    if (gx && (gx + 1) % 5) continue;
-    marks.push(textSVG(px(gx), y - E - 7, String(gx + 1), { size: 9, fill: '#6d7f99', mono: true }));
-    marks.push(lineSVG(px(gx), y - E - 4.5, px(gx), y - E - 1.5, '#a9b7cb', 1));
-  }
-  for (let gy = 0; gy < state.rows; gy++) {
-    if (gy && (gy + 1) % 5) continue;
-    marks.push(textSVG(x - E - 6, py(gy) + 3, String(gy + 1), { size: 9, fill: '#6d7f99', mono: true, anchor: 'end' }));
-    marks.push(lineSVG(x - E - 4.5, py(gy), x - E - 1.5, py(gy), '#a9b7cb', 1));
-  }
-  parts.push(`<g class="rulers" aria-hidden="true">${marks.join('')}</g>`);
   return parts.join('');
+}
+
+/** 标尺：每 5 格一个数字，缩得很小时隔得更开 */
+function rulerSVG() {
+  const P = paper(), x = MX - 7, y = MY - 7, size = labelSize(9, 8);
+  const step = [5, 10, 25, 50].find((n) => n * PITCH * labelZoom >= 26) || 50;
+  const at = (n) => Array.from({ length: n }, (_, i) => i).filter((i) => !i || (i + 1) % step === 0);
+  const opts = { size: f(size), fill: P.ruler, mono: true };
+  return at(state.cols).map((i) => textSVG(px(i), y - 7, String(i + 1), opts) + lineSVG(px(i), y - 4.5, px(i), y - 1.5, P.tick, 1)).join('')
+    + at(state.rows).map((i) => textSVG(x - 6, py(i) + size * 0.34, String(i + 1), { ...opts, anchor: 'end' }) + lineSVG(x - 4.5, py(i), x - 1.5, py(i), P.tick, 1)).join('');
 }
 
 function renderAll() {
@@ -185,23 +189,11 @@ function renderAll() {
 }
 
 function renderScene() {
-  refreshNetColors();
-  const compLayer = document.getElementById('layerComp');
-  const padLayer = document.getElementById('layerPad');
-  const solderLayer = document.getElementById('layerSolder');
-  const jumperLayer = document.getElementById('layerJumper');
-  if (!compLayer || !padLayer || !solderLayer || !jumperLayer) return;
-  compLayer.innerHTML = state.components.map(compSVG).join('');
-  padLayer.innerHTML = padsSVG();
-  solderLayer.innerHTML = state.traces.filter((t) => t.kind === 'solder').map(traceSVG).join('');
-  jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
-  const svgEl = document.getElementById('boardSvg');
-  if (svgEl) svgEl.dataset.view = state.viewMode === 'front' ? 'front' : 'back';
+  if (!document.getElementById('layerComp')) return;
+  const content = layerContent();
+  LAYERS.forEach((n) => { document.getElementById('layer' + n).innerHTML = content[n]; });
+  boardSvg.dataset.view = state.viewMode === 'front' ? 'front' : 'back';
   applyViewTransform();
-  const wireLayer = document.getElementById('layerWire');
-  if (wireLayer) wireLayer.innerHTML = state.viewMode === 'front' ? wireLayerSVG() : '';
-  const pinLayer = document.getElementById('layerPinNum');
-  if (pinLayer) pinLayer.innerHTML = pinNumbersSVG();
   applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
@@ -237,19 +229,49 @@ function applyZoomSize() {
   if (zoomValueEl) zoomValueEl.textContent = Math.round(zoom * 100) + '%';
 }
 
-function setZoom(z) {
+let fitted = false;  // 当前是「适应」状态，窗口变化后重新适应
+let labelZoom = 1;   // 位号、编号按这个缩放补偿字号
+
+/** 以屏幕上的 (cx, cy) 为中心缩放；不给坐标就以画布可视区中心为准 */
+function setZoom(z, cx, cy) {
+  const view = canvasScroll.getBoundingClientRect();
+  const x = cx == null ? view.left + canvasScroll.clientWidth / 2 : cx;
+  const y = cy == null ? view.top + canvasScroll.clientHeight / 2 : cy;
+  const r = boardSvg.getBoundingClientRect();
+  const anchor = { fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1) };
   zoom = clamp(z, 0.05, 2.5);
+  fitted = false;
   applyZoomSize();
+  scrollBoardTo(anchor, x, y);
+  syncLabels();
+  updateMiniViewport();
+}
+
+/** 滚动画布，让板上比例位置 (fx, fy) 落在屏幕 (x, y) */
+function scrollBoardTo({ fx, fy }, x, y) {
+  const r = boardSvg.getBoundingClientRect();
+  canvasScroll.scrollLeft += r.left + fx * r.width - x;
+  canvasScroll.scrollTop += r.top + fy * r.height - y;
 }
 
 function fitZoom() {
-  if (!canvasScroll) return;
   const availW = canvasScroll.clientWidth - 56;
   const availH = canvasScroll.clientHeight - 56;
   if (availW <= 0 || availH <= 0) return;
-  const z = Math.min(availW / gridW(), availH / gridH(), 1);
   // 大板（如 250×100）必须能缩到整板可见，下限放宽到 0.05
-  setZoom(Math.max(0.05, z));
+  setZoom(Math.min(availW / gridW(), availH / gridH(), 1));
+  fitted = true;
+}
+
+/** 字号随缩放变了才重排标注 */
+function syncLabels(force) {
+  const next = Math.min(1, zoom);
+  if (next === labelZoom && !force) return;
+  labelZoom = next;
+  const l = layoutLabels();
+  document.getElementById('layerRuler').innerHTML = rulerSVG();
+  document.getElementById('layerPinNum').innerHTML = l.pins;
+  document.getElementById('layerRef').innerHTML = l.refs;
 }
 
 /* ------------------------------ 元件绘制 ------------------------------
@@ -269,7 +291,9 @@ function compArt(c) {
     kind: c.kind, W: c.baseW * PITCH, H: c.baseH * PITCH,
     pins: c.basePins.map((p) => ({ x: (p.dx + 0.5) * PITCH, y: (p.dy + 0.5) * PITCH, num: p.num, label: p.label }))
   };
-  return (a.pins.length && ART[c.kind] ? ART[c.kind] : artGeneric)(a);
+  const art = (a.pins.length && ART[c.kind] ? ART[c.kind] : artGeneric)(a);
+  // 深色板面上黑色本体的描边提亮，轮廓才看得出来
+  return look().dark ? art.replace(/stroke="#(?:11151a|0d1014|101a33)"/g, 'stroke="#76828f"') : art;
 }
 
 function compSVG(c) {
@@ -283,7 +307,7 @@ function compSVG(c) {
     art = artOccupy(c, g, x0, y0, W, H);
   } else {
     const shift = { 0: [0, 0], 90: [W, 0], 180: [W, H], 270: [0, H] }[g.rot] || [0, 0];
-    art = `<g transform="translate(${f(x0 + shift[0])} ${f(y0 + shift[1])}) rotate(${g.rot})">${compArt(c)}</g>${refLabel(c, g, x0, y0, W, H)}`;
+    art = `<g transform="translate(${f(x0 + shift[0])} ${f(y0 + shift[1])}) rotate(${g.rot})">${compArt(c)}</g>`;
   }
   // 透明的整块矩形让空隙处也能悬停出提示
   return `<g class="comp kind-${esc(c.kind)}" data-uid="${esc(c.uid)}" role="listitem">
@@ -291,24 +315,6 @@ function compSVG(c) {
     <rect class="comp-frame" x="${f(x0 + 1.5)}" y="${f(y0 + 1.5)}" width="${f(W - 3)}" height="${f(H - 3)}" rx="5" fill="none" stroke="none" pointer-events="none"/>
     <title>${esc(c.ref ? c.ref + ' · ' : '')}${esc(c.name)}（${g.w}×${g.h} 格）</title>
   </g>`;
-}
-
-const REF_INSIDE = new Set(['dip', 'seg', 'matrix', 'custom', 'twopin']);
-
-/** 位号始终正着读：大块元件写在本体中间，小元件写在外侧 */
-function refLabel(c, g, x, y, W, H) {
-  if (!c.ref) return '';
-  const cx = x + W / 2;
-  if (REF_INSIDE.has(c.kind) && Math.min(W, H) >= PITCH * 3) {
-    const light = c.kind === 'custom' || c.kind === 'twopin';
-    const low = c.kind === 'seg' || c.kind === 'matrix';
-    const size = low ? 8 : 12;
-    return textSVG(cx, low ? y + H - PITCH * 0.95 : y + H / 2 + 4, c.ref, { size, weight: 700, fill: light ? '#3c4a60' : low ? '#a9b6c8' : '#f1f5fb' });
-  }
-  const below = c.y === 0;
-  return textSVG(cx, below ? y + H + (g.h === 1 && pinTagged(c) ? 21 : 12) : y - (c.kind === 'header2' && c.rot % 180 ? 14 : 5), c.ref, {
-    size: 9.5, weight: 700, fill: '#46546a', stroke: '#f6eedb', strokeWidth: 2.8
-  });
 }
 
 const softShadow = (x, y, w, h, r) => rectSVG(x + 1, y + 2.4, w, h, r, '#2a2110', 'opacity="0.24"');
@@ -570,11 +576,26 @@ function artGeneric(a) {
 }
 
 function artOccupy(c, g, x, y, W, H) {
+  const B = look();
   let s = rectSVG(x + 3, y + 3, W - 6, H - 6, 5, 'url(#pcbHatch)', 'stroke="#5f79ad" stroke-width="1.4" stroke-dasharray="7 4"');
   const size = Math.min(11, Math.max(8, W / 9));
-  s += textSVG(x + W / 2, y + H / 2 - 1, c.name || '占用块', { size, weight: 700, fill: '#3b4c70', stroke: '#eef2fb', strokeWidth: 2.4 });
-  return s + textSVG(x + W / 2, y + H / 2 + 12, `${g.w} × ${g.h} 格`, { size: 8.5, fill: '#3b4c70', stroke: '#eef2fb', strokeWidth: 2.2, mono: true });
+  s += textSVG(x + W / 2, y + H / 2 - 1, c.name || '占用块', { size, weight: 700, fill: B.ink, stroke: B.halo, strokeWidth: 2.4 });
+  return s + textSVG(x + W / 2, y + H / 2 + 12, `${g.w} × ${g.h} 格`, { size: 8.5, fill: B.ink, stroke: B.halo, strokeWidth: 2.2, mono: true });
 }
+
+/** 定位孔 / 禁布区：红色斜纹虚线框；正方形的当成螺丝孔，中间画孔 */
+function keepoutSVG(k) {
+  const B = look(), x = MX + k.x * PITCH, y = MY + k.y * PITCH, W = k.w * PITCH, H = k.h * PITCH;
+  const cx = x + W / 2, cy = y + H / 2, r = Math.min(W, H) * 0.34;
+  let s = rectSVG(x + 1.5, y + 1.5, W - 3, H - 3, 5, B.halo, 'fill-opacity="0.75"')
+    + rectSVG(x + 1.5, y + 1.5, W - 3, H - 3, 5, 'url(#pcbKeep)', `stroke="${B.bad}" stroke-width="1.6" stroke-dasharray="5 3.5"`);
+  if (k.w === k.h) {
+    s += circleSVG(cx, cy, r, B.dark ? '#05070a' : '#ffffff', `stroke="${B.ink}" stroke-width="1.8"`)
+      + lineSVG(cx - r * 0.55, cy, cx + r * 0.55, cy, B.ink, 1.3) + lineSVG(cx, cy - r * 0.55, cx, cy + r * 0.55, B.ink, 1.3);
+  }
+  return `<g class="keepout" data-uid="${esc(k.uid)}">${s}<title>${keepoutName(k)}（第 ${k.x + 1} 列，第 ${k.y + 1} 行）</title></g>`;
+}
+const keepoutName = (k) => (k.w * k.h === 1 ? '定位孔' : `禁布区 ${k.w} × ${k.h}`);
 
 /* ------------------------------ 焊盘 / 走线 ------------------------------ */
 
@@ -626,11 +647,11 @@ function pathD(pts, chamfer) {
 /** 焊锡线配色三档：multi 有网络按网络、没网络的各给一色；net 没网络的用铜色；copper 全部铜色 */
 function solderPalette(t) {
   if (state.solderColor === 'copper' || (!t.net && state.solderColor === 'net')) {
-    return { dark: '#6f3c10', base: '#b87333', light: '#dcae74', node: '#c98a4b' };
+    return look().copper;
   }
   if (!t.net && !looseSlots.has(t.uid)) refreshNetColors();
   const slot = t.net ? netSlot(t.net) : looseSlots.get(t.uid) || NET_PALETTE[0];
-  const [h, s, l] = slot;
+  const [h, s] = slot, l = slotL(slot);
   return { dark: slotDark(slot), base: slotColor(slot), light: hsl(h, s, 86), node: hsl(h, s, l + 7) };
 }
 
@@ -651,11 +672,12 @@ function traceSVG(t) {
     return s;
   }
   const d = pathD(t.pts, 0);
+  const B = look();
   let s = `<g class="trace trace-jumper" data-uid="${t.uid}">
-    <path d="${d}" fill="none" stroke="#ffffff" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-    <path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>`;
+    <path d="${d}" fill="none" stroke="${B.casing}" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+    <path d="${d}" fill="none" stroke="${B.jumper}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>`;
   [t.pts[0], t.pts[t.pts.length - 1]].forEach((p) => {
-    s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>`;
+    s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3" fill="${B.casing}" stroke="${B.jumper}" stroke-width="1.7"/>`;
   });
   s += `<title>飞线${netLabel} · ${lengthText(t)}</title></g>`;
   return s;
@@ -698,7 +720,7 @@ function wireLayerSVG() {
       parts.push(`<line class="wire-link" x1="${f(px(a.x))}" y1="${f(py(a.y))}" x2="${f(px(b.x))}" y2="${f(py(b.y))}" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 6" opacity="0.9"/>`);
     });
     n.pads.forEach((p) => {
-      parts.push(`<circle class="wire-link" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.6" fill="${col}" stroke="#ffffff" stroke-width="1.2"/>`);
+      parts.push(`<circle class="wire-link" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.6" fill="${col}" stroke="${look().casing}" stroke-width="1.2"/>`);
     });
   });
   return parts.join('');
@@ -706,19 +728,21 @@ function wireLayerSVG() {
 
 /* ------------------------------ 侧板缩略图 ------------------------------ */
 
-const miniView = { scale: 1, tx: 0, ty: 0 };
-
-function miniTf(W, H) {
-  const s = miniView.scale;
-  const cx = W / 2 + miniView.tx;
-  const cy = H / 2 + miniView.ty;
-  return `translate(${f(cx)} ${f(cy)}) scale(${s.toFixed(4)}) translate(${f(-W / 2)} ${f(-H / 2)})`;
-}
-
-function applyMiniTransform() {
-  const g = document.getElementById('miniRoot');
-  if (!g) return;
-  g.setAttribute('transform', miniTf(gridW(), gridH()));
+/** 主画布当前可视范围，换算成缩略图坐标。背面时缩略图内容已镜像，屏幕方向一致，不用再翻 */
+function updateMiniViewport() {
+  const el = document.getElementById('miniViewport');
+  if (!el) return;
+  const c = canvasScroll.getBoundingClientRect(), r = boardSvg.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const W = gridW(), H = gridH(), m = 7;
+  const lo = [MX - 8, MY - 8], hi = [W - MX + 8, H - MY + 8];
+  const span = (a, b, i) => {
+    const s = clamp(a, lo[i], hi[i] - m), e = clamp(b, s + m, hi[i]);
+    return [s, e - s];
+  };
+  const [x, w] = span((c.left - r.left) / r.width * W, (c.left + canvasScroll.clientWidth - r.left) / r.width * W, 0);
+  const [y, h] = span((c.top - r.top) / r.height * H, (c.top + canvasScroll.clientHeight - r.top) / r.height * H, 1);
+  Object.entries({ x, y, width: w, height: h }).forEach(([k, v]) => el.setAttribute(k, f(v)));
 }
 
 function miniTraceSVG(t) {
@@ -728,7 +752,7 @@ function miniTraceSVG(t) {
     const pal = solderPalette(t);
     return `<path d="${d}" fill="none" stroke="${pal.base}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
   }
-  return `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>`;
+  return `<path d="${d}" fill="none" stroke="${look().jumper}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5"/>`;
 }
 
 function miniCompSVG(c) {
@@ -738,11 +762,11 @@ function miniCompSVG(c) {
   const w = g.w * PITCH - 4;
   const h = g.h * PITCH - 4;
   if (c.occupy) {
-    return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+    return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#7d93bd" fill-opacity="0.2" stroke="#7d93bd" stroke-width="2" stroke-dasharray="6 4"/>`;
   }
-  let s = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#39424f" stroke="#1b222b" stroke-width="1.2"/>`;
+  let s = `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#4a5564" fill-opacity="0.94" stroke="${look().dark ? '#8492a3' : '#1b222b'}" stroke-width="1.4"/>`;
   if (c.ref) {
-    s += `<text x="${f(x + w / 2)}" y="${f(y + h / 2 + 3.4)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e9eef7">${esc(c.ref)}</text>`;
+    s += `<text x="${f(x + w / 2)}" y="${f(y + h / 2 + 6)}" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">${esc(c.ref)}</text>`;
   }
   return s;
 }
@@ -753,8 +777,8 @@ function miniPadsSVG() {
   return keys.map((k) => {
     const parts = k.split(',');
     const pad = state.pads[k];
-    const fill = pad && pad.net ? netColor(pad.net) : '#b87333';
-    return `<circle cx="${f(px(Number(parts[0])))}" cy="${f(py(Number(parts[1])))}" r="3.2" fill="${fill}" opacity="0.9"/>`;
+    const fill = pad && pad.net ? netColor(pad.net) : look().copper.base;
+    return `<circle cx="${f(px(Number(parts[0])))}" cy="${f(py(Number(parts[1])))}" r="4.4" fill="${fill}"/>`;
   }).join('');
 }
 
@@ -768,40 +792,23 @@ function renderMini() {
   const bw = state.cols * PITCH;
   const bh = state.rows * PITCH;
 
-  const p = [];
-  p.push(`<defs>
-    <pattern id="miniHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${bx}" y="${by}">
-      <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${f(HOLE_R * 0.92)}" fill="#cdbc9c"/>
-    </pattern>
-    <clipPath id="miniClip"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/></clipPath>
-  </defs>`);
-  const mirrored = state.viewMode === 'back';
-  p.push(`<g id="miniRoot" transform="${miniTf(W, H)}">`);
-  // 背面视图时侧板也跟着左右镜像，和主画布方向一致
-  if (mirrored) p.push(`<g id="miniMirror" transform="translate(${f(2 * (bx + bw / 2))} 0) scale(-1 1)">`);
-  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="#f6f0e2" stroke="#d9c9a9" stroke-width="1.4"/>`);
-  if (state.sideBg && state.bg.data) {
-    p.push(`<g clip-path="url(#miniClip)" opacity="${f(state.bg.opacity)}"><image href="${state.bg.data}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet"/></g>`);
-  }
-  p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="url(#miniHoles)" opacity="0.85"/>`);
-  p.push(miniPadsSVG());
-  p.push(state.traces.map(miniTraceSVG).join(''));
-  p.push(state.components.map(miniCompSVG).join(''));
-  if (mirrored) p.push('</g>');
-  p.push('</g>');
+  const B = look(), mirrored = state.viewMode === 'back';
+  const box = `x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"`;
+  const pad = 8;
   svg.classList.toggle('mirrored', mirrored);
-
-  const pad = 6;
   svg.setAttribute('viewBox', `${bx - pad} ${by - pad} ${bw + pad * 2} ${bh + pad * 2}`);
-  svg.setAttribute('aria-label', `洞洞板 ${state.cols} 列 × ${state.rows} 行 · ${state.components.length} 个元件 · ${state.traces.length} 条走线`);
-  svg.innerHTML = p.join('');
-}
-
-function resetMiniView() {
-  miniView.scale = 1;
-  miniView.tx = 0;
-  miniView.ty = 0;
-  applyMiniTransform();
+  svg.setAttribute('aria-label', `洞洞板 ${state.cols} 列 × ${state.rows} 行 · ${state.components.length} 个元件 · ${state.traces.length} 条走线，点一下跳到对应位置`);
+  // 容器按板子的长宽比定高，缩略图始终填满
+  svg.parentNode.style.aspectRatio = `${bw + pad * 2} / ${bh + pad * 2}`;
+  svg.innerHTML = `<defs><pattern id="miniHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${bx}" y="${by}">
+      <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${HOLE_R}" fill="${B.hole}" opacity="0.7"/></pattern>
+    <clipPath id="miniClip"><rect ${box}/></clipPath></defs>
+    <g id="miniRoot">${mirrored ? `<g id="miniMirror" transform="translate(${W} 0) scale(-1 1)">` : ''}<rect ${box} fill="${B.face[1]}" stroke="${B.rim}" stroke-width="2"/>${
+    state.sideBg && state.bg.data ? `<g clip-path="url(#miniClip)" opacity="${f(state.bg.opacity)}"><image href="${state.bg.data}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet"/></g>` : ''
+  }<rect ${box} fill="url(#miniHoles)"/><g>${state.keepouts.map((k) => rectSVG(MX + k.x * PITCH + 1, MY + k.y * PITCH + 1, k.w * PITCH - 2, k.h * PITCH - 2, 4, B.bad, `fill-opacity="0.3" stroke="${B.bad}" stroke-width="2.5" stroke-dasharray="6 4"`)).join('')
+  }</g>${miniPadsSVG()}${state.traces.map(miniTraceSVG).join('')}${state.components.map(miniCompSVG).join('')}${mirrored ? '</g>' : ''}</g>
+    <rect id="miniViewport" rx="5"/>`;
+  updateMiniViewport();
 }
 
 /* ------------------------------ 覆盖层 ------------------------------ */
@@ -814,7 +821,7 @@ function renderOverlay() {
   s += selectionSVG();
   s += conflictSVG();
   s += ghostSVG();
-  s += occupyPreviewSVG();
+  s += areaPreviewSVG();
   s += draftSVG();
   s += locateSVG();
   // 内容没变就不重建：按下时把指针下的节点换掉，浏览器就不会再派发 click / dblclick
@@ -829,75 +836,126 @@ function pinTagged(c) {
   return !c.occupy && (PIN_NUMBERED.has(c.kind) || c.basePins.length >= 10 || c.basePins.some((p) => p.label));
 }
 
-/** 引脚标记单独一层，元件变透明时也看得清。偏移在未旋转坐标里定，再跟着元件转 */
-function pinNumbersSVG() {
-  const parts = [];
-  state.components.forEach((c) => {
-    if (!pinTagged(c)) return;
-    const chip = c.kind === 'dip';
-    const outward = !chip && c.basePins.length >= 10;
-    compAbsPins(c).forEach((p, i) => {
-      const b = c.basePins[i];
-      let ox = 0, oy = 0;
-      const line = c.baseH === 1;
-      if (c.kind === 'header2') ox = b.dx === 0 ? -14.5 : 14.5;
-      else if (b.dy === 0) oy = outward ? -11 : 12.5;
-      else if (b.dy === c.baseH - 1) oy = outward ? 12 : -12.5;
-      else if (b.dx === 0) ox = 11;
-      else if (b.dx === c.baseW - 1) ox = -11;
-      else oy = -12;
-      for (let r = 0; r < c.rot; r += 90) [ox, oy] = [-oy, ox];
-      // 单排元件统一标在下方 / 左侧，不和上方的位号打架
-      if (line) [ox, oy] = c.rot % 180 ? [-14.5, 0] : [0, 14.5];
-      parts.push(textSVG(px(p.x) + ox, py(p.y) + oy + 3, p.label === 'COM' ? '公' : p.label, {
-        size: 9, weight: 700,
-        fill: chip ? '#f1f5fb' : '#2f3b4e',
-        stroke: chip ? '#1b2027' : '#fbf5e6',
-        strokeWidth: 2.6
-      }));
+const REF_INSIDE = new Set(['dip', 'seg', 'matrix', 'custom', 'twopin']);
+/** 屏幕上至少 min 像素：缩小时按比例放大字号 */
+const labelSize = (base, min) => Math.max(base, min / labelZoom);
+const textW = (s, size) => Array.from(String(s)).reduce((n, ch) => n + (ch > '\u2e80' ? 1 : 0.6), 0) * size;
+const boxAt = (cx, y, str, size) => ({ x: cx - textW(str, size) / 2, y: y - size * 0.82, w: textW(str, size), h: size * 0.94 });
+
+/** 位号与引脚编号统一排版，两者都单独成层，元件变透明时也看得清。
+    位号优先：挑不和别的标注重叠、尽量不压别的元件的位置；编号放不下时只留 1 脚，再不行就不显示 */
+function layoutLabels() {
+  const tags = state.showPins ? state.components.map(pinTagLabels) : [];
+  const allTags = tags.flat();
+  const placed = [];
+  const rects = state.components.map((c) => { const r = compRect(c); return { c, x: MX + r.x * PITCH, y: MY + r.y * PITCH, w: r.w * PITCH, h: r.h * PITCH }; });
+  const refs = state.showRefs ? rects.map((r) => placeRef(r, placed, allTags, rects)).join('') : '';
+  const pins = tags.map((list) => {
+    const clear = (t, self) => !placed.some((b) => rectsOverlap(b, t.box)) && !(self && list.some((o) => o !== t && rectsOverlap(o.box, t.box)));
+    const shown = list.every((t) => clear(t, true)) ? list : list.slice(0, 1).filter((t) => clear(t));
+    shown.forEach((t) => placed.push(t.box));
+    return shown.map((t) => t.svg).join('');
+  }).join('');
+  return { refs, pins };
+}
+
+function placeRef({ c, x, y, w: W, h: H }, placed, tags, rects) {
+  if (!c.ref) return '';
+  const B = look(), cx = x + W / 2;
+  const chip = c.kind === 'dip', low = c.kind === 'seg' || c.kind === 'matrix';
+  const inside = REF_INSIDE.has(c.kind) && Math.min(W, H) >= PITCH * 3;
+  // 只看附近的：标注最多伸出本体这么远
+  const reach = textW(c.ref, labelSize(9.5, 9.5)) + 30;
+  const zone = { x: x - reach, y: y - reach, w: W + reach * 2, h: H + reach * 2 };
+  const near = (b) => rectsOverlap(zone, b);
+  const others = rects.filter((o) => o.c !== c && near(o)), labels = placed.filter(near), marks = tags.filter((t) => near(t.box));
+  let best = null;
+  [9.5, 8, 7.5].forEach((min, step) => {
+    const size = labelSize(inside ? (low ? 8 : 12) : 9.5, min);
+    const w = textW(c.ref, size), mid = y + H / 2 + size * 0.35;
+    const spots = inside ? [0, -2, 2, -4, 4, -6, 6].map((d) => [cx + d, low && size < 12 ? y + H - PITCH * 0.95 : mid]) : [
+      [cx, y - (c.kind === 'header2' && c.rot % 180 ? 14 : 5)], [cx, y + H + size * 0.95 + 2],
+      [cx, y + H + size * 0.95 + 13], [x + W + w / 2 + 4, mid], [x - w / 2 - 4, mid], [cx, mid]
+    ];
+    spots.forEach(([sx, sy], i) => {
+      const box = boxAt(sx, sy, c.ref, size);
+      if (labels.some((b) => rectsOverlap(b, box))) return;
+      const out = box.y < MY - 7 || box.y + box.h > MY + state.rows * PITCH + 7 || box.x < MX - 7 || box.x + box.w > MX + state.cols * PITCH + 7;
+      const cost = i * (inside ? 0.1 : 0.5) + step * 1.2 + out * 6 + others.filter((o) => rectsOverlap(o, box)).length * 3 + marks.filter((t) => rectsOverlap(t.box, box)).length * 2;
+      if (!best || cost < best.cost) best = { cost, sx, sy, box, size };
     });
   });
-  return parts.join('');
+  if (!best) return '';
+  placed.push(best.box);
+  const [fill, stroke] = !inside || state.compOpacity < 60 ? [B.ink, B.halo] : chip || low ? ['#f4f7fb', '#1b2027'] : ['#2f3b4e', '#dfe6f0'];
+  return textSVG(best.sx, best.sy, c.ref, { size: f(best.size), weight: 700, fill, stroke, strokeWidth: f(Math.max(2.8, best.size * 0.26)) });
+}
+
+/** 引脚标记的位置。偏移在未旋转坐标里定，再跟着元件转 */
+function pinTagLabels(c) {
+  if (!pinTagged(c)) return [];
+  const B = look(), chip = c.kind === 'dip', outward = !chip && c.basePins.length >= 10, line = c.baseH === 1;
+  const solid = chip && state.compOpacity >= 60; // 元件透明时，写在芯片上的字改用板面的墨色
+  // 竖放的多脚芯片两列编号挨得近，字号下限放低一点，给中间的位号留位置
+  const size = labelSize(9, chip && c.rot % 180 && c.basePins.length >= 10 ? 7 : 8);
+  return compAbsPins(c).map((p, i) => {
+    const b = c.basePins[i];
+    let ox = 0, oy = 0;
+    if (c.kind === 'header2') ox = b.dx === 0 ? -14.5 : 14.5;
+    else if (b.dy === 0) oy = outward ? -11 : 12.5;
+    else if (b.dy === c.baseH - 1) oy = outward ? 12 : -12.5;
+    else if (b.dx === 0) ox = 11;
+    else if (b.dx === c.baseW - 1) ox = -11;
+    else oy = -12;
+    for (let r = 0; r < c.rot; r += 90) [ox, oy] = [-oy, ox];
+    // 单排元件统一标在下方 / 左侧，不和上方的位号打架
+    if (line) [ox, oy] = c.rot % 180 ? [-14.5, 0] : [0, 14.5];
+    const str = p.label === 'COM' ? '公' : p.label;
+    // 字号放大后往外让一点，不压住焊盘
+    ox += Math.sign(ox) * (textW(str, size) - textW(str, 9)) / 2;
+    oy += Math.sign(oy) * (size - 9) / 2;
+    const x = px(p.x) + ox, y = py(p.y) + oy + size * 0.34;
+    return {
+      box: boxAt(x, y, str, size),
+      svg: textSVG(x, y, str, {
+        size: f(size), weight: 700, fill: solid ? '#f4f7fb' : B.ink, stroke: solid ? '#1b2027' : B.halo, strokeWidth: f(size * 0.29)
+      })
+    };
+  });
 }
 
 function selectionSVG() {
-  if (!selection) return '';
-  let s = '';
-  if (selection.type === 'component') {
-    const c = state.components.find((x) => x.uid === selection.uid);
-    if (!c) return '';
-    const g = compGeom(c);
-    const x0 = MX + c.x * PITCH, y0 = MY + c.y * PITCH;
-    const W = g.w * PITCH, H = g.h * PITCH;
-    s += rectSVG(x0 - 2, y0 - 2, W + 4, H + 4, 7, 'none', 'stroke="#2563eb" stroke-width="1.7" stroke-dasharray="7 4"');
-  } else if (selection.type === 'trace') {
-    const t = state.traces.find((x) => x.uid === selection.uid);
-    if (!t) return '';
-    const d = pathD(t.pts, t.kind === 'solder' ? 6 : 0);
-    s += `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.16"/>`;
-    t.pts.forEach((p, i) => {
-      s += `<circle class="vertex" data-vertex="${i}" data-trace="${t.uid}" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="4.6" fill="#ffffff" stroke="#2563eb" stroke-width="2" style="cursor:grab"/>`;
-    });
-  } else if (selection.type === 'pad') {
-    const p = state.pads[selection.key];
-    if (!p) return '';
-    const { x, y } = parseKey(selection.key);
-    s += `<circle cx="${f(px(x))}" cy="${f(py(y))}" r="11.5" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>`;
-    s += textSVG(px(x), py(y) - 15, p.net || '未命名焊盘', {
-      size: 9, weight: 700, fill: p.net ? netColorText(p.net) : '#64748b', stroke: '#f7f3e9', strokeWidth: 2.6
-    });
+  return selItems().map((it) => itemOutline(it, selection.type !== 'multi')).join('');
+}
+
+function itemOutline(it, single) {
+  const B = look(), col = B.accent;
+  if (it.type === 'component' || it.type === 'keepout') {
+    const o = it.type === 'component' ? compById(it.uid) : keepoutById(it.uid);
+    if (!o) return '';
+    const r = it.type === 'component' ? compRect(o) : o;
+    return rectSVG(MX + r.x * PITCH - 2, MY + r.y * PITCH - 2, r.w * PITCH + 4, r.h * PITCH + 4, 7, col, `fill-opacity="${single ? 0.05 : 0.14}" stroke="${col}" stroke-width="2" pointer-events="none"`);
   }
-  return s;
+  if (it.type === 'trace') {
+    const t = traceById(it.uid);
+    if (!t) return '';
+    const halo = `<path d="${pathD(t.pts, t.kind === 'solder' ? 6 : 0)}" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="${single ? 0.24 : 0.36}" pointer-events="none"/>`;
+    return halo + (single ? t.pts.map((p, i) => `<circle class="vertex" data-vertex="${i}" data-trace="${t.uid}" cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="4.6" fill="#ffffff" stroke="#4f46e5" stroke-width="2" style="cursor:grab"/>`).join('') : '');
+  }
+  const p = state.pads[it.key];
+  if (!p) return '';
+  const { x, y } = parseKey(it.key);
+  return `<circle cx="${f(px(x))}" cy="${f(py(y))}" r="11.5" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 3"/>`
+    + (single ? textSVG(px(x), py(y) - 15, p.net || '未命名焊盘', {
+      size: labelSize(9, 9), weight: 700, fill: p.net ? netColorText(p.net) : B.ink, stroke: B.halo, strokeWidth: 2.6
+    }) : '');
 }
 
 function conflictSVG() {
-  if (!conflictList.length) return '';
+  const B = look();
   return conflictList.map((c) => {
-    const cx = px(c.x), cy = py(c.y);
-    return `<g>
-      <circle cx="${f(cx)}" cy="${f(cy)}" r="10.5" fill="none" stroke="#dc2626" stroke-width="2" class="conflict-ring"/>
-      <circle cx="${f(cx)}" cy="${f(cy)}" r="10.5" fill="#dc2626" opacity="0.08"/>
-    </g>`;
+    const cx = px(c.x), cy = py(c.y), bad = c.level === 'bad', col = bad ? B.bad : B.warn;
+    return `<g class="conflict-${c.level}">${circleSVG(cx, cy, 10.5, col, `fill-opacity="0.12" stroke="${col}" stroke-width="2.2" ${bad ? 'class="conflict-ring"' : 'stroke-dasharray="4 2.5"'}`)}</g>`;
   }).join('');
 }
 
@@ -905,9 +963,9 @@ function conflictSVG() {
 function locateSVG() {
   if (!locateMark) return '';
   const cx = px(locateMark.x), cy = py(locateMark.y);
-  const ring = (r, w, cls) => `<circle class="${cls}" cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="none" stroke="#2563eb" stroke-width="${w}"/>`;
+  const ring = (r, w, cls) => `<circle class="${cls}" cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="none" stroke="${look().accent}" stroke-width="${w}"/>`;
   const ticks = [[0, -1], [1, 0], [0, 1], [-1, 0]]
-    .map(([dx, dy]) => lineSVG(cx + dx * 15, cy + dy * 15, cx + dx * 29, cy + dy * 29, '#2563eb', 2.4, 'stroke-linecap="round"')).join('');
+    .map(([dx, dy]) => lineSVG(cx + dx * 15, cy + dy * 15, cx + dx * 29, cy + dy * 29, look().accent, 2.4, 'stroke-linecap="round"')).join('');
   return `<g id="locateMark" pointer-events="none">${ring(15, 2.6, '')}${ring(22, 2, 'locate-pulse')}${ticks}</g>`;
 }
 
@@ -922,7 +980,7 @@ function highlightSVG() {
     return `<g>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="10.8" fill="none" stroke="${color}" stroke-width="1.8" opacity="0.9"/>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="12.5" fill="none" stroke="${color}" stroke-width="0.8" opacity="0.35"/>
-      ${textSVG(cx, cy - 14, highlightNet, { size: 8.5, weight: 700, fill: netColorText(highlightNet), stroke: '#f7f3e9', strokeWidth: 2.6 })}
+      ${textSVG(cx, cy - 14, highlightNet, { size: labelSize(8.5, 9), weight: 700, fill: netColorText(highlightNet), stroke: look().halo, strokeWidth: 2.6 })}
     </g>`;
   }).join('');
 }
@@ -934,7 +992,7 @@ function ghostSVG() {
   const g = compGeom(c);
   const x0 = MX + c.x * PITCH, y0 = MY + c.y * PITCH;
   const W = g.w * PITCH, H = g.h * PITCH;
-  const color = valid ? '#2563eb' : '#dc2626';
+  const color = valid ? look().accent : look().bad;
   let s = `<g opacity="0.72" pointer-events="none">
     <rect x="${f(x0 + 1)}" y="${f(y0 + 1)}" width="${f(W - 2)}" height="${f(H - 2)}" rx="6" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-width="1.8" stroke-dasharray="6 4"/>`;
   g.pins.forEach((p) => {
@@ -945,32 +1003,30 @@ function ghostSVG() {
   return s;
 }
 
-function occupyPreviewSVG() {
-  if (!drag || drag.type !== 'occupy') return '';
-  const x = Math.min(drag.start.x, drag.end.x);
-  const y = Math.min(drag.start.y, drag.end.y);
-  const w = Math.abs(drag.end.x - drag.start.x) + 1;
-  const h = Math.abs(drag.end.y - drag.start.y) + 1;
-  const x0 = MX + x * PITCH, y0 = MY + y * PITCH;
-  return `<g pointer-events="none">
-    <rect x="${f(x0 + 1)}" y="${f(y0 + 1)}" width="${f(w * PITCH - 2)}" height="${f(h * PITCH - 2)}" rx="5"
-      fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="7 4"/>
-    ${textSVG(x0 + w * PITCH / 2, y0 + h * PITCH / 2 + 4, `${w} × ${h}`, { size: 11, weight: 700, fill: '#2563eb' })}
-  </g>`;
+/** 拖出占用格、禁布区、框选时的虚线框 */
+function areaPreviewSVG() {
+  if (!drag || !['occupy', 'keepout', 'marquee'].includes(drag.type)) return '';
+  const r = dragRect(drag), color = drag.type === 'keepout' ? look().bad : look().accent;
+  const x0 = MX + r.x * PITCH, y0 = MY + r.y * PITCH;
+  return `<g id="areaPreview" pointer-events="none">${rectSVG(x0 + 1, y0 + 1, r.w * PITCH - 2, r.h * PITCH - 2, 5, color, `fill-opacity="0.1" stroke="${color}" stroke-width="1.8" stroke-dasharray="7 4"`)}${
+    drag.type === 'marquee' ? '' : textSVG(x0 + r.w * PITCH / 2, y0 + r.h * PITCH / 2 + 4, `${r.w} × ${r.h}`, { size: 11, weight: 700, fill: color })}</g>`;
 }
+const dragRect = ({ start, end }) => ({
+  x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), w: Math.abs(end.x - start.x) + 1, h: Math.abs(end.y - start.y) + 1
+});
 
 function draftSVG() {
   if (!draft || !draft.pts.length) return '';
   const isSolder = draft.kind === 'solder';
+  const B = look(), color = isSolder ? B.copper.base : B.jumper;
   const pts = isSolder ? orthogonalize(draft.pts.concat(draft.cursor ? [draft.cursor] : [])) : draft.pts.concat(draft.cursor ? [draft.cursor] : []);
   if (pts.length < 2) {
     const p = pts[0];
-    return `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="6" fill="none" stroke="${isSolder ? '#b87333' : '#2563eb'}" stroke-width="2"/>`;
+    return `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="6" fill="none" stroke="${color}" stroke-width="2"/>`;
   }
   const d = pathD(pts, isSolder ? 6 : 0);
-  const color = isSolder ? '#b87333' : '#2563eb';
   let s = `<g pointer-events="none">
-    <path d="${d}" fill="none" stroke="#ffffff" stroke-width="7" opacity="0.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="${B.casing}" stroke-width="7" opacity="0.65" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"/>`;
   draft.pts.forEach((p) => {
     s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.6" fill="${color}" stroke="#ffffff" stroke-width="1.2"/>`;
@@ -981,36 +1037,58 @@ function draftSVG() {
 
 /* ------------------------------ 冲突检测 ------------------------------ */
 
+/** 返回 [{ x, y, reason, level }]：bad = 短路 / 必须处理，warn = 提醒 */
 function computeConflicts() {
   const byHole = new Map();
+  const out = [];
+  const add = (k, reason, level = 'bad') => out.push({ ...parseKey(k), reason, level });
+  const keep = keepoutCells();
+  const inKeep = new Set();
   state.traces.forEach((t) => {
     if (t.kind !== 'solder') return;
+    const touched = new Map(); // 没设网络的线碰到的有名焊盘
     traceHoles(t, (x, y) => {
       const k = padKey(x, y);
       if (!byHole.has(k)) byHole.set(k, []);
       const arr = byHole.get(k);
       if (!arr.some((a) => a.uid === t.uid)) arr.push({ uid: t.uid, net: t.net || '' });
+      if (keep.has(k)) inKeep.add(k);
+      const pad = state.pads[k];
+      if (!t.net && pad && pad.net && !touched.has(pad.net)) touched.set(pad.net, k);
     });
+    if (touched.size > 1) Array.from(touched.values()).slice(1).forEach((k) => add(k, `一条线接通了 ${Array.from(touched.keys()).join('、')}`));
   });
-  const out = [];
   byHole.forEach((arr, k) => {
     const named = new Set(arr.map((a) => a.net).filter(Boolean));
-    let bad = named.size > 1;
-    if (!bad && named.size === 1 && arr.some((a) => !a.net)) bad = true;
-    if (bad) {
-      const { x, y } = parseKey(k);
-      out.push({ x, y, reason: '走线交叉' });
-      return;
-    }
     const pad = state.pads[k];
-    if (pad && pad.net) {
-      const hit = arr.some((a) => a.net && a.net !== pad.net);
-      if (hit) {
-        const { x, y } = parseKey(k);
-        out.push({ x, y, reason: '压到其他网络焊盘' });
-      }
-    }
+    if (named.size > 1 || (named.size === 1 && arr.some((a) => !a.net))) add(k, '走线交叉');
+    else if (pad && pad.net && arr.some((a) => a.net && a.net !== pad.net)) add(k, '压到其他网络焊盘');
+    if (pad && !pad.net && pad.source === 'manual') add(k, '焊锡线压到未命名焊盘', 'warn');
   });
+  inKeep.forEach((k) => add(k, '焊锡线压到定位孔 / 禁布区'));
+
+  // 飞线只有两个端头接触板子，中间可以跨过任何东西
+  state.traces.forEach((t) => {
+    if (t.kind !== 'jumper') return;
+    const ends = [t.pts[0], t.pts[t.pts.length - 1]].map((p) => {
+      const k = padKey(p.x, p.y), pad = state.pads[k];
+      const line = (byHole.get(k) || []).find((a) => a.net);
+      return { k, pad: pad && pad.net, line: line && line.net };
+    });
+    const nets = ends.map((e) => e.pad || e.line || '');
+    ends.forEach((e, i) => {
+      if (keep.has(e.k)) add(e.k, '飞线端点落在定位孔 / 禁布区');
+      if (t.net) {
+        if (e.pad && e.pad !== t.net) add(e.k, `飞线端点落在其他网络焊盘（${e.pad}）`);
+        else if (e.line && e.line !== t.net) add(e.k, `飞线端点碰到其他网络焊锡线（${e.line}）`);
+      } else if (i && nets[0] && nets[1] && nets[0] !== nets[1]) add(e.k, `飞线把 ${nets[0]} 和 ${nets[1]} 接到了一起`);
+    });
+  });
+  if (keep.size) {
+    Object.entries(state.pads).forEach(([k, p]) => {
+      if (keep.has(k) && p.source === 'pin') add(k, '元件引脚落在定位孔 / 禁布区', 'warn');
+    });
+  }
   return out;
 }
 
@@ -1028,9 +1106,11 @@ function updateStatus() {
   if (elPads) elPads.textContent = `${Object.keys(state.pads).length} 个焊盘`;
   if (elConflict) {
     if (conflictList.length) {
+      const bad = conflictList.filter((c) => c.level === 'bad').length;
       elConflict.hidden = false;
-      elConflict.textContent = `${conflictList.length} 处走线冲突`;
-      elConflict.title = '焊锡线在同一个孔交叉或压到其他网络的焊盘，建议改为飞线。';
+      elConflict.classList.toggle('is-warn', !bad);
+      elConflict.textContent = bad ? `${bad} 处走线冲突` : `${conflictList.length} 处提醒`;
+      elConflict.title = conflictList.slice(0, 5).map((c) => `第 ${c.x + 1} 列第 ${c.y + 1} 行：${c.reason}`).join('\n');
     } else {
       elConflict.hidden = true;
     }
@@ -1042,6 +1122,8 @@ function libThumbSVG(def) {
   const W = def.w * PITCH, H = def.h * PITCH, m = 5;
   const vw = Math.max(W + m * 2, 96), vh = Math.max(H + m * 2, 48);
   const pads = def.pins.map((p) => circleSVG((p.dx + 0.5) * PITCH, (p.dy + 0.5) * PITCH, PAD_R * 0.72, 'url(#pcbPadGrad)', 'stroke="#7f4519" stroke-width="1"')).join('');
+  plainText = true;
   const art = compArt({ kind: def.kind, baseW: def.w, baseH: def.h, basePins: def.pins });
+  plainText = false;
   return `<svg viewBox="${f((W - vw) / 2)} ${f((H - vh) / 2)} ${f(vw)} ${f(vh)}" aria-hidden="true">${art}${pads}</svg>`;
 }

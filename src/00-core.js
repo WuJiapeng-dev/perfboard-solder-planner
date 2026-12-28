@@ -35,13 +35,13 @@ function gridW() { return MX * 2 + state.cols * PITCH; }
 function gridH() { return MY * 2 + state.rows * PITCH; }
 
 /* ------------------------------ 走线配色（唯一取色出口） ------------------------------
-   固定调色板：[色相, 饱和度, 明度, 文字明度]。前 8 个彼此差别最大，先用完再用后面的。
-   任意两色的色相差 ≥ 26° 或明度差 ≥ 12%；文字明度保证写在板面上 ≥ 4.5:1。 */
+   固定调色板：[色相, 饱和度, 浅板面明度, 深板面明度]。前 8 个彼此差别最大，先用完再用后面的。
+   任意两色的色相差 ≥ 26° 或明度差 ≥ 12%；三套板面上每个颜色对底色都 ≥ 3:1。 */
 const NET_PALETTE = [
-  [222, 82, 52, 50], [358, 78, 50, 43], [136, 75, 33, 25], [285, 66, 52, 46],
-  [26, 95, 48, 32], [190, 95, 33, 25], [322, 78, 48, 41], [75, 80, 31, 23],
-  [258, 72, 62, 56], [48, 95, 36, 24], [345, 85, 62, 41], [163, 95, 28, 22],
-  [206, 85, 66, 33], [240, 60, 38, 38], [100, 60, 45, 26], [300, 70, 72, 38]
+  [222, 82, 52, 62], [358, 78, 50, 58], [136, 75, 32, 48], [285, 66, 52, 66],
+  [26, 95, 41, 54], [190, 95, 33, 44], [322, 78, 48, 60], [75, 80, 21, 44],
+  [258, 72, 62, 67], [48, 95, 28, 67], [345, 85, 35, 74], [163, 95, 24, 62],
+  [206, 85, 20, 75], [240, 60, 38, 80], [100, 60, 34, 62], [300, 70, 35, 80]
 ];
 const MAIN_COLORS = 8;
 let netSlots = new Map();     // 网络名 → 色板项
@@ -76,14 +76,15 @@ function netSlot(net) {
   return netSlots.get(net) || NET_PALETTE[0];
 }
 const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
-const slotColor = ([h, s, l]) => hsl(h, s, l);
-const slotDark = ([h, s, l]) => hsl(h, Math.min(s, 70), Math.round(l * 0.55));
+const slotL = ([, , light, dark]) => (look().dark ? dark : light);
+const slotColor = (c) => hsl(c[0], c[1], slotL(c));
+const slotDark = (c) => hsl(c[0], Math.min(c[1], 70), Math.round(slotL(c) * 0.55));
 const netColor = (net) => slotColor(netSlot(net));
 const netColorDark = (net) => slotDark(netSlot(net));
 /** 直接写在板面上的网络名文字用，保证小字对比度 */
 function netColorText(net) {
-  const [h, s, , t] = netSlot(net);
-  return hsl(h, s, t);
+  const c = netSlot(net);
+  return hsl(c[0], c[1], readableL(c[0], c[1], slotL(c)));
 }
 
 /* ------------------------------ 元件库定义 ------------------------------ */
@@ -182,7 +183,11 @@ function freshState(cols = 30, rows = 20) {
     compOpacity: 100,   // 元件不透明度 0-100
     sideBg: true,       // 侧板是否叠加底板图
     viewMode: 'front',  // front = 正面俯视接线图 / back = 背面焊锡走线
-    solderColor: 'multi' // multi = 多彩 / net = 只给有网络的线分色 / copper = 统一铜色
+    solderColor: 'multi', // multi = 多彩 / net = 只给有网络的线分色 / copper = 统一铜色
+    boardTheme: 'auto', // auto = 跟界面明暗 / light = 浅灰白 / classic = 经典米黄 / dark = 深色
+    showRefs: true,     // 显示位号
+    showPins: true,     // 显示引脚编号
+    keepouts: []        // 定位孔 / 禁布区：{ uid, x, y, w, h }
   };
 }
 
@@ -190,7 +195,7 @@ let state = freshState();
 
 /* 交互状态（渲染与操作共享） */
 let tool = 'select';
-let selection = null;      // { type:'component'|'trace', uid }
+let selection = null;      // 单选或多选，结构见 25-edit.js
 let draft = null;          // 正在绘制的走线
 let placing = null;        // 正在放置的元件定义
 let hoverGhost = null;     // 放置/拖拽预览
@@ -297,6 +302,16 @@ function normalizeState(raw) {
   if (typeof raw.sideBg === 'boolean') out.sideBg = raw.sideBg;
   // 旧版只有「按网络 / 铜色」两档，'net' 是当时的默认值，按新的默认「多彩」处理
   out.solderColor = raw.solderColor === 'copper' || (raw.solderColor === 'net' && !legacy) ? raw.solderColor : 'multi';
+  if (['light', 'classic', 'dark'].includes(raw.boardTheme)) out.boardTheme = raw.boardTheme;
+  if (typeof raw.showRefs === 'boolean') out.showRefs = raw.showRefs;
+  if (typeof raw.showPins === 'boolean') out.showPins = raw.showPins;
+  if (Array.isArray(raw.keepouts)) {
+    out.keepouts = raw.keepouts.map((k) => {
+      if (!k || typeof k !== 'object' || ![k.x, k.y, k.w, k.h].every(Number.isFinite)) return null;
+      const x = k.x | 0, y = k.y | 0, w = k.w | 0, h = k.h | 0;
+      return x < 0 || y < 0 || w < 1 || h < 1 || x + w > cols || y + h > rows ? null : { uid: String(k.uid || uid('k')), x, y, w, h };
+    }).filter(Boolean);
+  }
   if (Array.isArray(raw.customDefs)) {
     out.customDefs = raw.customDefs.map((d) => {
       const def = normalizeDef(d);

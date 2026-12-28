@@ -4,9 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="洞洞板（万能板）焊接排版与走线规划工具：定义板子规格、放置元器件、设置焊盘网络、自动与手动走线，纯离线可用。">
-<meta name="theme-color" content="#f2f5fa">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Crect x='7' y='7' width='18' height='18' rx='4'/%3E%3Cpath d='M11 11h4v10h6'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='11' cy='11' r='1.4'/%3E%3Ccircle cx='21' cy='11' r='1.4'/%3E%3Ccircle cx='11' cy='21' r='1.4'/%3E%3Ccircle cx='21' cy='21' r='1.4'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Crect x='7' y='7' width='18' height='18' rx='4'/%3E%3Cpath d='M11 11h4v10h6'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='11' cy='11' r='1.4'/%3E%3Ccircle cx='21' cy='11' r='1.4'/%3E%3Ccircle cx='11' cy='21' r='1.4'/%3E%3Ccircle cx='21' cy='21' r='1.4'/%3E%3C/g%3E%3C/svg%3E">
 <title>洞洞板焊接排版 · Perfboard Layout Studio</title>
+<script>
+/* 先定明暗再画页面，深色模式刷新时不闪白 */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('perfboard.studio.theme'); } catch (e) { /* ignore */ }
+  var dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+})();
+</script>
 <style>
 /*__STYLES__*/
 </style>
@@ -33,7 +42,6 @@
   </div>
 
   <form class="board-form" id="boardForm" aria-label="板子规格">
-    <span class="bf-tag">板子</span>
     <label for="colsInput">列</label>
     <input id="colsInput" name="cols" type="number" inputmode="numeric" min="4" max="250" step="1" value="30">
     <span class="times" aria-hidden="true">×</span>
@@ -43,6 +51,11 @@
   </form>
 
   <span class="save-chip" id="saveChip" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="saveText">已保存</span></span>
+  <div class="seg theme-seg" id="themeSeg" role="group" aria-label="界面外观">
+    <button class="seg-btn" type="button" data-ui-theme="light" aria-pressed="false" aria-label="浅色" title="浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg></button>
+    <button class="seg-btn" type="button" data-ui-theme="dark" aria-pressed="false" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.3 8.3 0 1 0 20 14.2z"/></svg></button>
+    <button class="seg-btn" type="button" data-ui-theme="system" aria-pressed="true" aria-label="跟随系统" title="跟随系统"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg></button>
+  </div>
   <div class="appbar-right">
     <button class="btn btn-ghost btn-sm only-narrow" id="btnOpenLib" type="button" aria-controls="panelLeft" aria-expanded="false">元件库</button>
     <button class="btn btn-ghost btn-sm only-narrow" id="btnOpenInspector" type="button" aria-controls="panelRight" aria-expanded="false" aria-label="打开属性与文件面板">属性 / 文件</button>
@@ -96,11 +109,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 18c0-7 4.3-11 9-11s9 4 9 11" stroke-dasharray="4 3.5"/><circle cx="3" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="21" cy="18" r="1.5" fill="currentColor" stroke="none"/></svg>
           <span>飞线</span><kbd>T</kbd>
         </button>
+        <button class="tool" type="button" data-tool="keepout" aria-label="定位孔、禁布区工具" aria-pressed="false" title="标出定位孔 / 禁布区，自动布线会绕开（Y）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6.2 17.8L17.8 6.2"/></svg>
+          <span>禁布区</span><kbd>Y</kbd>
+        </button>
       </div>
 
-      <span class="tb-sep" aria-hidden="true"></span>
-
-      <button class="btn btn-copper" id="btnAuto" type="button" title="按焊盘网络生成背面的焊锡走线（自动布线），生成后切到背面视图">
+      <button class="btn btn-cta" id="btnAuto" type="button" title="按焊盘网络生成背面的焊锡走线（自动布线），生成后切到背面视图">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"/><path d="M18.5 15l.8 2.1 2.2.9-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.9.8-2.1z"/></svg>
         生成背面走线
       </button>
@@ -108,7 +123,7 @@
       <div class="tb-spacer"></div>
 
       <div class="tb-group">
-      <button class="btn btn-ghost btn-icon" id="btnCheck" type="button" title="检查短路与网络连通性" aria-label="检查短路与网络连通性">
+      <button class="btn btn-ghost btn-icon" id="btnCheck" type="button" title="设计检查：短路、禁布区与连通性" aria-label="设计检查">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
       </button>
       </div>
@@ -127,76 +142,64 @@
 
     <div class="contextbar" id="contextBar" hidden></div>
 
-    <div class="coach" id="coach" hidden>
-      <div class="coach-steps">
-        <span><b>1</b> 定板</span><span class="coach-arrow" aria-hidden="true">→</span>
-        <span><b>2</b> 放元件</span><span class="coach-arrow" aria-hidden="true">→</span>
-        <span><b>3</b> 设焊盘网络</span><span class="coach-arrow" aria-hidden="true">→</span>
-        <span><b>4</b> 生成背面走线</span>
-      </div>
-      <div class="coach-actions">
-        <button class="btn btn-ghost btn-icon btn-sm" id="btnCoachClose" type="button" aria-label="关闭新手提示">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-    </div>
-
     <div class="stage-body" id="stageBody">
-      <div class="canvas-scroll" id="canvasScroll">
-        <div class="board-wrap" id="boardWrap">
-          <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+      <div class="canvas-area">
+        <div class="canvas-scroll" id="canvasScroll">
+          <div class="board-wrap" id="boardWrap">
+            <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="洞洞板编辑画布"></svg>
+          </div>
+        </div>
+        <div class="coach" id="coach" hidden>
+          <div class="coach-steps"><span><b>1</b>定板</span><span><b>2</b>放元件</span><span><b>3</b>设焊盘网络</span><span><b>4</b>生成背面走线</span></div>
+          <button class="btn btn-icon btn-sm" id="btnCoachClose" type="button" aria-label="关闭新手提示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       </div>
 
-      <aside class="side-rail" id="sideRail" aria-label="侧板：整板预览与底板图">
+      <aside class="side-rail" id="sideRail" aria-label="侧板：整板预览与显示选项">
         <div class="rail-head">
-          <h2>侧板</h2>
-          <span class="rail-sub">整板预览</span>
-          <button class="btn btn-ghost btn-icon btn-sm" id="btnRailClose" type="button" aria-label="收起侧板" title="收起侧板">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
+          <h2>整板预览</h2>
+          <button class="btn btn-icon btn-xs" id="btnRailClose" type="button" aria-label="收起侧板" title="收起侧板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
-
         <div class="rail-view" id="railView">
           <svg id="miniSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="整块洞洞板的缩略预览"></svg>
-          <span class="rail-hint" id="railHint">滚轮缩放 · 拖动平移 · 双击复位</span>
         </div>
-
         <div class="rail-tools">
-          <div class="rail-row">
-            <span class="rail-label">底板图</span>
-            <button class="chip" id="btnRailBg" type="button" aria-pressed="true">
-              <span class="chip-dot" style="background:#b06a2b"></span><span id="railBgText">显示</span>
-            </button>
-            <span class="rail-pct" id="railZoomText">100%</span>
+          <div class="rail-group">
+            <span class="rail-label">显示</span>
+            <div class="rail-chips">
+              <button class="chip" type="button" data-label="showRefs" aria-pressed="true" title="显示 / 隐藏元件位号">位号</button>
+              <button class="chip" type="button" data-label="showPins" aria-pressed="true" title="显示 / 隐藏引脚编号与极性">引脚编号</button>
+              <button class="chip" id="btnRailBg" type="button" aria-pressed="true">预览底图</button>
+            </div>
           </div>
-
-          <div class="rail-row">
+          <div class="rail-group">
+            <span class="rail-label">板面</span>
+            <div class="seg seg-fill" role="group" aria-label="板面配色">
+              <button class="seg-btn" type="button" data-board-theme="auto" aria-pressed="true" title="跟随界面：浅色界面用浅灰白，深色界面用深色">自动</button>
+              <button class="seg-btn" type="button" data-board-theme="light" aria-pressed="false" title="浅灰白">浅灰</button>
+              <button class="seg-btn" type="button" data-board-theme="classic" aria-pressed="false" title="经典米黄">米黄</button>
+              <button class="seg-btn" type="button" data-board-theme="dark" aria-pressed="false" title="深色">深色</button>
+            </div>
+          </div>
+          <div class="rail-group">
             <span class="rail-label">焊锡线</span>
-            <div class="seg" id="solderSeg" role="group" aria-label="焊锡线配色">
+            <div class="seg seg-fill" id="solderSeg" role="group" aria-label="焊锡线配色">
               <button class="seg-btn" type="button" data-solder="multi" aria-pressed="true" title="有网络的按网络分色，没网络的每条一色">多彩</button>
               <button class="seg-btn" type="button" data-solder="net" aria-pressed="false" title="按网络分色，没网络的用铜色">按网络</button>
               <button class="seg-btn" type="button" data-solder="copper" aria-pressed="false" title="统一铜色">铜色</button>
             </div>
           </div>
-
-          <label class="rail-range" for="railBgOpacity">
-            <span>底图透明度</span>
-            <input type="range" id="railBgOpacity" min="0" max="100" value="35">
-            <output id="railBgOpacityVal" for="railBgOpacity">35%</output>
-          </label>
-
           <label class="rail-range" for="railCompOpacity">
-            <span>元件不透明</span>
-            <input type="range" id="railCompOpacity" min="0" max="100" value="100">
+            <span>元件不透明度</span>
             <output id="railCompOpacityVal" for="railCompOpacity">100%</output>
+            <input type="range" id="railCompOpacity" min="0" max="100" value="100">
           </label>
-
-          <div class="rail-actions">
-            <button class="btn btn-outline btn-sm" id="btnRailFit" type="button">适应</button>
-            <button class="btn btn-outline btn-sm" id="btnRailUpload" type="button">上传底板图</button>
-          </div>
-          <p class="rail-foot">底板图取自右侧「参考底图」，只作参考。</p>
+          <label class="rail-range" for="railBgOpacity">
+            <span>底图不透明度</span>
+            <output id="railBgOpacityVal" for="railBgOpacity">35%</output>
+            <input type="range" id="railBgOpacity" min="0" max="100" value="35">
+          </label>
+          <button class="btn btn-outline btn-sm" id="btnRailUpload" type="button">上传底图</button>
         </div>
       </aside>
     </div>
@@ -227,8 +230,7 @@
     <div class="panel-head">
       <div class="panel-head-text">
         <h2>属性</h2>
-        <p>选中元件、焊盘或走线后可编辑</p>
-      </div>
+              </div>
       <button class="btn btn-ghost btn-icon btn-sm only-narrow" type="button" data-close-panel aria-label="关闭属性面板">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -246,7 +248,7 @@
     <section class="pane" id="paneNet" aria-labelledby="netTitle">
       <h3 class="pane-title" id="netTitle">网络 <span class="pill" id="netCount">0</span></h3>
       <div class="net-list" id="netList"></div>
-      <p class="pane-hint">同名网络的焊盘会被连起来。点网络名可高亮。</p>
+      <p class="pane-hint">同名焊盘会被连起来。点名称高亮，右侧按钮可以只重布这个网络或改名。</p>
     </section>
 
     <section class="pane" id="paneBg" aria-labelledby="bgTitle">
@@ -274,14 +276,24 @@
     <section class="pane" id="paneFile" aria-labelledby="fileTitle">
       <h3 class="pane-title" id="fileTitle">文件与数据</h3>
       <div class="file-grid">
-        <button class="btn btn-outline btn-sm" id="btnExportJson" type="button">保存工程文件</button>
-        <button class="btn btn-outline btn-sm" id="btnImportJson" type="button">打开工程文件</button>
-        <button class="btn btn-outline btn-sm is-wide" id="btnExportPng" type="button">导出 PNG</button>
-        <button class="btn btn-danger-soft btn-sm" id="btnClear" type="button">清空画布</button>
-        <button class="btn btn-danger-soft btn-sm" id="btnReset" type="button">全部重置</button>
+        <button class="file-btn" id="btnExportJson" type="button" aria-label="保存工程文件（.json）" title="保存工程文件（.json）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8.5 4v5h6V4M8.5 20v-6h7v6"/></svg><span>保存工程</span></button>
+        <button class="file-btn" id="btnImportJson" type="button" aria-label="打开工程文件（.json）" title="打开工程文件（.json）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 19V5.5h6l2 2.5h8V11"/><path d="M3.5 19l3-8h15l-3 8z"/></svg><span>打开工程</span></button>
+        <button class="file-btn" id="btnExportPng" type="button" aria-label="导出 PNG 图片（2 倍分辨率）" title="导出 PNG 图片（2 倍分辨率）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.8" cy="9.5" r="1.5"/><path d="M4 17l5-4.5 3.5 3 3-2.5 5 4"/></svg><span>PNG</span></button>
+        <button class="file-btn" id="btnExportSvg" type="button" aria-label="导出 SVG 矢量图（实际尺寸）" title="导出 SVG 矢量图（实际尺寸）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18C5 9 19 15 19 6"/><rect x="3" y="16.5" width="4" height="4" rx="1"/><rect x="17" y="3.5" width="4" height="4" rx="1"/></svg><span>SVG</span></button>
+        <button class="file-btn" id="btnExportParts" type="button" aria-label="导出焊接清单（.csv）" title="导出焊接清单（.csv）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/></svg><span>焊接清单</span></button>
+        <button class="file-btn" id="btnPrint" type="button" aria-label="打印正反面图纸（1:1）" title="打印正反面图纸（1:1）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4V9h16v8h-3"/><path d="M7 14h10v6.5H7z"/></svg><span>打印</span></button>
+        <button class="file-btn is-danger" id="btnClear" type="button" aria-label="清空画布" title="清空画布"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20h12M5.5 15.5l9-10 5 4.5-8.5 9.5H8.5z"/></svg><span>清空画布</span></button>
+        <button class="file-btn is-danger" id="btnReset" type="button" aria-label="全部重置" title="全部重置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5"/><path d="M4.6 14.5A8 8 0 1 0 6 7.2L4 10"/></svg><span>全部重置</span></button>
+      </div>
+      <div class="export-row"><span>导出配色</span>
+        <div class="seg" role="group" aria-label="导出图片和打印的板面配色">
+          <button class="seg-btn" type="button" data-export-theme="current" aria-pressed="true" title="和当前板面一致">跟当前</button>
+          <button class="seg-btn" type="button" data-export-theme="light" aria-pressed="false">浅色</button>
+          <button class="seg-btn" type="button" data-export-theme="dark" aria-pressed="false">深色</button>
+        </div>
       </div>
       <input class="visually-hidden" type="file" id="jsonFile" accept="application/json,.json">
-      <p class="pane-hint">布局自动保存在本机浏览器（localStorage），刷新不丢。「保存工程文件」会下载一个 .json 文件，可以备份、发给别人；对方点「打开工程文件」，或把 .json 拖进页面，就能看 / 继续改。</p>
+      <p class="pane-hint">布局自动保存在本机浏览器，刷新不丢。换设备或发给别人时用「保存工程」下载 .json，对方点「打开工程」或直接拖进页面。</p>
     </section>
 
     <div class="panel-foot">纯本地离线运行 · 无任何外部依赖</div>
@@ -342,7 +354,7 @@
   <div class="dlg-head">
     <div>
       <h2 id="checkTitle">设计检查</h2>
-      <p>检查焊锡短路与网络连通性</p>
+      <p>短路、禁布区与网络连通性</p>
     </div>
     <button class="btn btn-ghost btn-icon btn-sm" type="button" id="btnCheckClose" aria-label="关闭检查结果">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>

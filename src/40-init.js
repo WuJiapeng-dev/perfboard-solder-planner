@@ -3,6 +3,9 @@
    ========================================================================== */
 
 function initApp() {
+  loadUiTheme();
+  try { exportTheme = localStorage.getItem(EXPORT_KEY) || 'current'; } catch (err) { /* ignore */ }
+  setExportTheme(exportTheme);
   const saved = loadSaved();
   if (saved) {
     state = saved;
@@ -26,6 +29,7 @@ function initApp() {
   updateToolUI();
   syncHistoryUI();
   bindEvents();
+  bindTouch();
 
   // 侧板：窄屏默认收起，桌面按上次选择恢复
   let railOpen = true;
@@ -99,7 +103,7 @@ function initApp() {
       syncBoardInputs(); renderLibrary(); renderAll(); renderInspector();
       renderNetList(); renderBgPanel(); updateCoach(); updateToolUI();
       renderContextBar(true); syncHistoryUI();
-      resetMiniView(); syncRailUI(); applyViewUI();
+      syncRailUI(); applyViewUI();
       fitZoom();
     },
     setSelection(sel) {
@@ -117,8 +121,20 @@ function initApp() {
     setSideBg,
     toggleSideRail,
     syncRailUI,
-    resetMiniView,
-    get miniView() { return miniView; },
+    setUiTheme,
+    setBoardTheme,
+    setExportTheme,
+    boardDocSVG,
+    partsCSV,
+    buildPrintView,
+    addKeepout,
+    rerouteNet,
+    duplicateSelection,
+    copySelection,
+    parseClip,
+    pasteClip,
+    selectAll,
+    get zoom() { return zoom; },
     cancelCurrentGesture,
     insertTraceVertex,
     removeTraceVertex,

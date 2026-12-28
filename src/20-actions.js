@@ -42,14 +42,7 @@ class MinHeap {
 /* ------------------------------ 通用刷新 ------------------------------ */
 
 function afterChange(opts = {}) {
-  if (selection) {
-    const exists = selection.type === 'component'
-      ? state.components.some((c) => c.uid === selection.uid)
-      : selection.type === 'trace'
-        ? state.traces.some((t) => t.uid === selection.uid)
-        : !!state.pads[selection.key];
-    if (!exists) selection = null;
-  }
+  selection = makeSelection(selItems());
   renderScene();
   renderOverlay();
   if (!opts.keepInspector) renderInspector();
@@ -73,59 +66,6 @@ function placeComponent(def, x, y, rot) {
   selection = { type: 'component', uid: c.uid };
   afterChange();
   return c;
-}
-
-function deleteSelection() {
-  if (!selection) return;
-  const snap = snapshot();
-  if (selection.type === 'component') {
-    const c = state.components.find((x) => x.uid === selection.uid);
-    if (!c) return;
-    removeCompPads(c);
-    state.components = state.components.filter((x) => x.uid !== c.uid);
-    state.traces.forEach((t) => { t.auto = false; });
-  } else if (selection.type === 'trace') {
-    state.traces = state.traces.filter((x) => x.uid !== selection.uid);
-  } else if (selection.type === 'pad') {
-    delete state.pads[selection.key];
-  }
-  selection = null;
-  pushUndo(snap);
-  afterChange();
-  toast('已删除');
-}
-
-function rotateSelected() {
-  if (!selection || selection.type !== 'component') return;
-  const c = state.components.find((x) => x.uid === selection.uid);
-  if (!c) return;
-  const snap = snapshot();
-  const old = c.rot;
-  c.rot = (c.rot + 90) % 360;
-  if (!placementValid(c, c.uid)) {
-    c.rot = old;
-    toast('旋转后放不下，先挪一点再试', 'error');
-    return;
-  }
-  const nets = pinNetsMap(c);
-  pushUndo(snap);
-  syncCompPads(c, nets);
-  afterChange();
-  toast('已旋转 90°');
-}
-
-function tryMoveComponent(c, nx, ny, nets) {
-  if (c.x === nx && c.y === ny) return false;
-  const oldX = c.x, oldY = c.y;
-  c.x = nx;
-  c.y = ny;
-  if (!placementValid(c, c.uid)) {
-    c.x = oldX;
-    c.y = oldY;
-    return false;
-  }
-  syncCompPads(c, nets || pinNetsMap(c));
-  return true;
 }
 
 /* ------------------------------ 元件二次编辑 ------------------------------ */
@@ -174,8 +114,11 @@ function applyDefEdit({ id, uid, all, def }) {
   if (err) return err;
   pushUndo();
   const old = getDef(id);
-  const holes = targets.flatMap(compAbsPins).map((p) => padKey(p.x, p.y));
+  const before = conflictKeys(computeConflicts());
+  const follow = captureTraces(pinAnchors(targets));
   reshapeComponents(targets, def);
+  const { moved, lost } = followTraces(follow, pinPosition);
+  dropEmptyTraces();
   targets.forEach((c) => { if (c === inst || !old || c.name === old.name) c.name = def.name; });
 
   const base = LIB_BY_ID[id];
@@ -188,12 +131,16 @@ function applyDefEdit({ id, uid, all, def }) {
   }
   if (placing && placing.def.id === id) placing.def = getDef(id);
 
-  const left = new Set(holes.filter((k) => !state.pads[k]));
-  const loose = state.traces.some((t) => [t.pts[0], t.pts[t.pts.length - 1]].some((p) => left.has(padKey(p.x, p.y))));
   renderLibrary();
   afterChange();
   const count = whole ? `，板上 ${targets.length} 个同款已同步` : '';
-  toast(`已更新「${def.name}」${count}${loose ? '。引脚挪了位置，相关走线需要重新生成或手动调整' : ''}`, 'ok', loose ? 5000 : 2600);
+  const fresh = conflictList.filter((c) => c.level === 'bad' && !before.has(`${c.x},${c.y},${c.reason}`)).length;
+  const notes = [
+    moved.length ? `${moved.length} 条走线已跟到新引脚` : '',
+    lost ? `${lost} 个走线端点所在的引脚已删除，端点留在原处` : '',
+    fresh ? `新增 ${fresh} 处走线冲突，已标红` : ''
+  ].filter(Boolean);
+  toast(`已更新「${def.name}」${count}${notes.length ? '。' + notes.join('；') : ''}`, fresh ? 'error' : 'ok', lost || fresh ? 6000 : 2600);
   return '';
 }
 
@@ -337,6 +284,7 @@ function simplifyPts(pts) {
 
 function findPath(a, b, net, occ, occCells) {
   const W = state.cols, H = state.rows;
+  const keep = keepoutCells();
   const startKey = `${a.x},${a.y},4`;
   const nodes = new Map();
   const gScore = new Map();
@@ -373,6 +321,7 @@ function findPath(a, b, net, occ, occCells) {
       const k = padKey(nx, ny);
       const pad = state.pads[k];
       const isGoal = nx === b.x && ny === b.y;
+      if (keep.has(k)) continue; // 定位孔 / 禁布区一律绕开
       // 硬约束：不能压到其他网络的焊盘，不能与其他网络的焊锡线交叉
       if (!isGoal && pad && pad.net && pad.net !== net) continue;
       const oc = occ.get(k);
@@ -460,57 +409,50 @@ function routeAttempt(jobs) {
   return { traces: made, made: made.length - jumpers, jumpers, length };
 }
 
-function routeAll() {
-  state.traces = state.traces.filter((t) => !t.auto);
-  const nets = collectNets().filter((n) => n.pads.length >= 2);
-  const netOrder = new Map(nets.map((n, i) => [n.name, i]));
-  const jobs = [];
-  nets.forEach((n) => {
-    mstEdges(n.pads).forEach(([a, b]) => {
-      jobs.push({
-        net: n.name, a, b,
-        d: Math.abs(a.x - b.x) + Math.abs(a.y - b.y),
-        no: netOrder.get(n.name) || 0
-      });
-    });
-  });
+const ROUTE_ORDERS = [
+  (a, b) => a.d - b.d,
+  (a, b) => b.d - a.d,
+  (a, b) => a.no - b.no || a.d - b.d,
+  (a, b) => b.no - a.no || b.d - a.d
+];
 
-  const orders = [
-    (a, b) => a.d - b.d,
-    (a, b) => b.d - a.d,
-    (a, b) => a.no - b.no || a.d - b.d,
-    (a, b) => b.no - a.no || b.d - a.d
-  ];
-
+/** 给这些网络布线并写入 state，已有走线一律当障碍保留 */
+function routeNets(nets) {
+  const jobs = nets.flatMap((n, no) => mstEdges(n.pads).map(([a, b]) => ({
+    net: n.name, a, b, d: Math.abs(a.x - b.x) + Math.abs(a.y - b.y), no
+  })));
   let best = null;
-  for (const order of orders) {
+  for (const order of ROUTE_ORDERS) {
     const attempt = routeAttempt(jobs.slice().sort(order));
     const score = attempt.jumpers * 100000 + attempt.length;
     if (!best || score < best.score) best = { ...attempt, score };
     if (best.jumpers === 0) break;
   }
-
-  if (!best) {
-    routeAll.lastStats = { made: 0, jumpers: 0, failed: 0, nets: nets.length, jumperList: [] };
-    return routeAll.lastStats;
-  }
-
   state.traces = state.traces.concat(best.traces);
+  const grid = (kind) => best.traces.filter((t) => t.kind === kind).reduce((n, t) => n + traceGrid(t), 0);
   const stats = {
     made: best.made,
     jumpers: best.jumpers,
     failed: 0,
     nets: nets.length,
     length: best.length,
+    grid: grid('solder') + grid('jumper'),
     jumperList: best.traces.filter((t) => t.kind === 'jumper').map((t) => t.net)
   };
   routeAll.lastStats = stats;
   return stats;
 }
 
+const routableNets = () => collectNets().filter((n) => n.pads.length >= 2);
+const routeText = (s) => `${s.made} 条焊锡线${s.jumpers ? `、${s.jumpers} 条飞线` : ''}，总长 ${mmText(s.grid)}（${gridText(s.grid)}）`;
+
+function routeAll() {
+  state.traces = state.traces.filter((t) => !t.auto);
+  return routeNets(routableNets());
+}
+
 function autoRoute() {
-  const nets = collectNets().filter((n) => n.pads.length >= 2);
-  if (!nets.length) {
+  if (!routableNets().length) {
     toast('还没有可连线的网络：先给两个以上焊盘设置同一个网络名', 'error');
     return;
   }
@@ -520,12 +462,28 @@ function autoRoute() {
   selection = null;
   afterChange();
   if (stats.made || stats.jumpers) {
-    const extra = stats.jumpers ? `、${stats.jumpers} 条飞线跨接` : '';
-    toast(`已生成 ${stats.made} 条背面焊锡走线${extra}，正在显示背面`, 'ok');
     setViewMode('back', { silent: true });
+    toast(`已生成 ${routeText(stats)}，正在显示背面`, 'ok', 4000);
   } else {
     toast('没有生成新的走线，请检查焊盘网络', 'error');
   }
+}
+
+/** 只重布一个网络：换掉它的自动走线，其他网络和手动走线原样保留 */
+function rerouteNet(name) {
+  const net = routableNets().find((n) => n.name === name);
+  if (!net) {
+    toast(`网络 ${name} 只有一个焊盘，不需要布线`, 'error');
+    return null;
+  }
+  const snap = snapshot();
+  state.traces = state.traces.filter((t) => !(t.auto && t.net === name));
+  const stats = routeNets([net]);
+  pushUndo(snap);
+  highlightNet = name;
+  afterChange();
+  toast(`${name} 已重布：${routeText(stats)}`, 'ok', 4000);
+  return stats;
 }
 
 /* ------------------------------ 板子 ------------------------------ */
@@ -536,9 +494,9 @@ function regenerateBoard(cols, rows) {
   const run = () => {
     const snap = snapshot();
     const bg = state.bg;
-    const { customDefs, libOverrides, solderColor } = state;
+    const { customDefs, libOverrides, solderColor, boardTheme, showRefs, showPins } = state;
     state = freshState(cols, rows);
-    Object.assign(state, { bg, customDefs, libOverrides, solderColor });
+    Object.assign(state, { bg, customDefs, libOverrides, solderColor, boardTheme, showRefs, showPins });
     selection = null;
     draft = null;
     placing = null;
@@ -554,15 +512,15 @@ function regenerateBoard(cols, rows) {
     scheduleSave();
     toast(`已生成 ${cols} × ${rows} 的洞洞板`, 'ok');
   };
-  if (state.components.length || state.traces.length || Object.keys(state.pads).length) {
-    askConfirm('重新生成板子？', '当前画布上的元件、焊盘和走线会被清空，板子尺寸将重新生成。', run, '重新生成');
+  if (state.components.length || state.traces.length || state.keepouts.length || Object.keys(state.pads).length) {
+    askConfirm('重新生成板子？', '当前画布上的元件、焊盘、走线和禁布区会被清空，板子尺寸将重新生成。', run, '重新生成');
   } else {
     run();
   }
 }
 
 function clearBoard() {
-  if (!state.components.length && !state.traces.length && !Object.keys(state.pads).length) {
+  if (!state.components.length && !state.traces.length && !state.keepouts.length && !Object.keys(state.pads).length) {
     toast('画布已经是空的');
     return;
   }
@@ -570,6 +528,7 @@ function clearBoard() {
   state.components = [];
   state.traces = [];
   state.pads = {};
+  state.keepouts = [];
   selection = null;
   draft = null;
   pushUndo(snap);
@@ -745,58 +704,13 @@ async function importJSONFile(file) {
       scheduleSave();
       toast(`已打开 ${name}：${next.cols}×${next.rows} · ${next.components.length} 个元件 · ${next.traces.length} 条走线`, 'ok');
     };
-    if (state.components.length || state.traces.length) {
+    if (state.components.length || state.traces.length || state.keepouts.length) {
       askConfirm('打开工程文件？', `当前画布会被「${name}」替换，可用撤销恢复；也可以先把当前布局保存成文件。`, doImport, '打开');
     } else {
       doImport();
     }
   } catch (err) {
     toast('这不是本工具的工程文件（需要 .json）', 'error');
-  }
-}
-
-function exportPNG() {
-  try {
-    const W = gridW(), H = gridH();
-    const clone = boardSvg.cloneNode(true);
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    clone.removeAttribute('style');
-    clone.setAttribute('width', String(W * 2));
-    clone.setAttribute('height', String(H * 2));
-    const overlay = clone.querySelector('#layerOverlay');
-    if (overlay) overlay.remove();
-    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    bg.setAttribute('x', '0');
-    bg.setAttribute('y', '0');
-    bg.setAttribute('width', String(W));
-    bg.setAttribute('height', String(H));
-    bg.setAttribute('fill', '#f7f9fc');
-    clone.insertBefore(bg, clone.firstChild);
-
-    const xml = new XMLSerializer().serializeToString(clone);
-    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
-    const img = new Image();
-    img.onload = () => {
-      const cv = document.createElement('canvas');
-      cv.width = W * 2;
-      cv.height = H * 2;
-      const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#f7f9fc';
-      ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(img, 0, 0, cv.width, cv.height);
-      cv.toBlob((blob) => {
-        if (!blob) {
-          toast('PNG 导出失败', 'error');
-          return;
-        }
-        downloadBlob(blob, `洞洞板-${state.cols}x${state.rows}-${stamp()}.png`);
-        toast('PNG 已导出', 'ok');
-      }, 'image/png');
-    };
-    img.onerror = () => toast('PNG 导出失败，试试导出 JSON', 'error');
-    img.src = url;
-  } catch (err) {
-    toast('PNG 导出失败：浏览器不支持画布导出', 'error');
   }
 }
 
@@ -842,7 +756,8 @@ function runDesignCheck() {
   const unnamed = Object.values(state.pads).filter((p) => !p.net).length;
   const solder = state.traces.filter((t) => t.kind === 'solder').length;
   const jumper = state.traces.filter((t) => t.kind === 'jumper').length;
-  return { conflicts: conflictList.slice(), unconnected, unnamed, nets, solder, jumper };
+  const level = (v) => conflictList.filter((c) => c.level === v);
+  return { conflicts: level('bad'), warnings: level('warn'), unconnected, unnamed, nets, solder, jumper };
 }
 
 function totalLengthText(kind) {
@@ -860,7 +775,7 @@ function showDesignCheck() {
     <span class="check-icon">${bad ? '!' : '✓'}</span>
     <div>
       <strong>${bad ? `发现 ${bad} 个需要处理的问题` : '布局检查通过'}</strong>
-      <p>${bad ? '红色圆圈标出了短路位置；未连通网络需要补线。' : '没有焊锡短路，所有多焊盘网络都已连通。'}</p>
+      <p>${bad ? '红色圆圈是短路或冲突位置；未连通网络需要补线。' : '没有短路，所有多焊盘网络都已连通。'}${r.warnings.length ? `另有 ${r.warnings.length} 处提醒，用黄色虚线圈标出。` : ''}</p>
     </div>
   </div>
   <div class="kv-grid" style="margin-top:12px">
@@ -871,12 +786,11 @@ function showDesignCheck() {
   </div>
   <p class="check-length">焊锡总长 ${totalLengthText('solder')} · 飞线总长 ${totalLengthText('jumper')}</p>`;
 
-  if (r.conflicts.length) {
-    html += `<div class="prop-section"><div class="prop-section-title"><span>走线短路</span><span class="pill">${r.conflicts.length}</span></div>
-      <div class="check-list">${r.conflicts.slice(0, 12).map((c) =>
-        `<button class="check-item" type="button" data-locate="${padKey(c.x, c.y)}" title="在画布上定位"><span class="check-dot is-bad"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</button>`
-      ).join('')}${r.conflicts.length > 12 ? `<div class="check-item">还有 ${r.conflicts.length - 12} 处…</div>` : ''}</div></div>`;
-  }
+  const spotList = (title, list, cls) => (!list.length ? '' : `<div class="prop-section"><div class="prop-section-title"><span>${title}</span><span class="pill">${list.length}</span></div>
+      <div class="check-list">${list.slice(0, 12).map((c) =>
+        `<button class="check-item ${cls}" type="button" data-locate="${padKey(c.x, c.y)}" title="在画布上定位"><span class="check-dot ${cls}"></span>第 ${c.x + 1} 列 · 第 ${c.y + 1} 行：${esc(c.reason)}</button>`
+      ).join('')}${list.length > 12 ? `<div class="check-item">还有 ${list.length - 12} 处…</div>` : ''}</div></div>`);
+  html += spotList('短路 / 冲突', r.conflicts, 'is-bad');
   if (r.unconnected.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>未连通网络</span><span class="pill">${r.unconnected.length}</span></div>
       <div class="check-list">${r.unconnected.map((n) =>
@@ -884,6 +798,7 @@ function showDesignCheck() {
       ).join('')}</div>
       <p class="pane-hint">可以点「生成背面走线」按网络补全，或手动用焊锡线 / 飞线连接。</p></div>`;
   }
+  html += spotList('提醒', r.warnings, 'is-warn');
   if (!bad && r.unnamed > 0) {
     html += `<p class="pane-hint">还有 ${r.unnamed} 个未命名焊盘，它们不参与生成走线。</p>`;
   }
@@ -944,8 +859,8 @@ function setViewMode(mode, opts = {}) {
   } else if (state.compOpacity < 40) {
     state.compOpacity = 100;
   }
-  applyViewUI();
-  if (changed) renderScene();
+  if (changed) renderAll();
+  else applyViewUI();
   if (typeof syncRailUI === 'function') syncRailUI();
   if (!opts.silent) scheduleSave();
   return next;
@@ -958,6 +873,7 @@ function setCompOpacity(v) {
   if (nv === state.compOpacity) return;
   state.compOpacity = nv;
   applyCompOpacity();
+  syncLabels(true);
   if (typeof syncRailUI === 'function') syncRailUI();
   scheduleSave();
 }
