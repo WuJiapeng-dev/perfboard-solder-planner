@@ -2183,6 +2183,14 @@ svg {
 
 /* 触屏：关键按钮命中高度不小于 32px */
 @media (pointer: coarse) {
+  .statusbar .btn-xs,
+  .statusbar .vs-btn,
+  .statusbar .zoom-value {
+    height: 32px;
+  }
+  .statusbar .view-switch {
+    padding: 0;
+  }
   .contextbar .btn-sm,
   .contextbar .ctx-input,
   .contextbar .chip,
@@ -2234,12 +2242,16 @@ svg {
     width: 16px;
     height: 16px;
   }
-  #btnRedo,
-  #btnDelete {
-    display: none;
-  }
   .btn-copper {
     padding: 0 9px;
+  }
+  .statusbar {
+    gap: 4px 3px;
+    padding: 4px 6px;
+  }
+  .statusbar .btn-xs,
+  .statusbar .vs-btn {
+    padding: 0 5px;
   }
   .dlg {
     width: calc(100vw - 20px);
@@ -2262,7 +2274,27 @@ svg {
     height: 28px;
   }
   .toasts {
-    bottom: 46px;
+    bottom: 50px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+/* 手机：工具条分两行，第二行放 检查 / 撤销 / 重做 / 删除 */
+@media (max-width: 520px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 3px 6px;
+    padding: 6px 8px;
+  }
+  .toolbar .tb-spacer {
+    flex: 0 0 100%;
+  }
+  .toolbar .btn-copper {
+    flex: 1 1 auto;
+  }
+  .toolbar .btn-icon {
+    flex: 1 1 0;
   }
 }
 
