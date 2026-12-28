@@ -43,6 +43,9 @@ let customDraft = null;
 let pointer = { down: false, mode: null, start: null, last: null, moved: false };
 let lastFocus = null;
 
+/** 主要输入是触屏时，提示文案不提键盘键 */
+const isCoarse = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
 /* ------------------------------ 提示条 ------------------------------ */
 
 function toast(msg, kind) {
@@ -137,7 +140,9 @@ function startPlacing(def) {
   renderOverlay();
   renderInspector();
   closeDrawers();
-  toast(`放置「${def.name}」：在板上点一下，F 旋转，Esc 取消`);
+  toast(isCoarse()
+    ? `放置「${def.name}」：在板上点一下；旋转、取消按钮在画布上方`
+    : `放置「${def.name}」：在板上点一下，F 旋转，Esc 取消`);
 }
 
 /* ------------------------------ 上下文工具条 ------------------------------ */
@@ -173,7 +178,7 @@ function renderContextBar(force) {
       <span class="ctx-hint"><b>${esc(placing.def.name)}</b> · ${placing.def.w} × ${placing.def.h} 格 · ${placing.def.pins.length} 脚</span>
       <button class="btn btn-sm btn-ghost" type="button" data-ctx="rotate">${ICON.rotate} 旋转 90°</button>
       <button class="btn btn-sm btn-ghost" type="button" data-ctx="cancel">取消</button>
-      <span class="ctx-hint">连续放置，Esc 退出</span>`;
+      <span class="ctx-hint">${isCoarse() ? '可连续放置，点「取消」退出' : '连续放置，Esc 退出'}</span>`;
     return;
   }
   if (tool === 'pad') {
@@ -197,7 +202,7 @@ function renderContextBar(force) {
     el.innerHTML = `
       <span class="ctx-label" style="color:${isSolder ? 'var(--c-copper-2)' : 'var(--c-primary-3)'}">${isSolder ? '焊锡走线' : '飞线'}</span>
       <span class="ctx-hint">${draft
-        ? `已放 <b>${draft.pts.length}</b> 个点 · 点下一个孔继续，Enter 完成`
+        ? `已放 <b>${draft.pts.length}</b> 个点 · 点下一个孔继续，${isCoarse() ? '点「完成」结束' : 'Enter 完成'}`
         : '点第一个孔开始，连续点多孔形成一条线'}</span>
       <button class="btn btn-sm btn-primary" type="button" data-ctx="done" ${draft ? '' : 'disabled'}>完成</button>
       <button class="btn btn-sm btn-ghost" type="button" data-ctx="cancel" ${draft ? '' : 'disabled'}>取消</button>`;
