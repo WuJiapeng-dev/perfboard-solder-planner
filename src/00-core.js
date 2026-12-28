@@ -11,8 +11,8 @@ const MX = 34;          // 画布左右留白（含行号）
 const MY = 30;          // 画布上下留白（含列号）
 const PAD_R = 7.4;
 const HOLE_R = 3.15;
-const MIN_COLS = 4, MAX_COLS = 60;
-const MIN_ROWS = 4, MAX_ROWS = 40;
+const MIN_COLS = 4, MAX_COLS = 250;
+const MIN_ROWS = 4, MAX_ROWS = 100;
 const HISTORY_LIMIT = 40;
 
 const $ = (sel, root = document) => root.querySelector(sel);

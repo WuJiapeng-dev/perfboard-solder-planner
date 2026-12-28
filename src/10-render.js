@@ -111,6 +111,9 @@ function svgDefs() {
   <pattern id="pcbHatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
     <line x1="0" y1="0" x2="0" y2="8" stroke="#8c9aae" stroke-width="1" opacity="0.4"/>
   </pattern>
+  <pattern id="pcbHoles" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse" x="${MX}" y="${MY}">
+    <circle cx="${PITCH / 2}" cy="${PITCH / 2}" r="${HOLE_R}" fill="#c3b293" stroke="#ebe1cc" stroke-width="2.1"/>
+  </pattern>
   <clipPath id="pcbBoardClip">
     <rect x="${MX}" y="${MY}" width="${state.cols * PITCH}" height="${state.rows * PITCH}" rx="7"/>
   </clipPath>
@@ -132,14 +135,8 @@ function boardLayerSVG() {
   }
   parts.push(`<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="7" fill="none" stroke="#d7c8ab" stroke-width="1"/>`);
 
-  // 孔位
-  const holes = [];
-  for (let gy = 0; gy < state.rows; gy++) {
-    for (let gx = 0; gx < state.cols; gx++) {
-      holes.push(`<circle class="hole" cx="${f(px(gx))}" cy="${f(py(gy))}" r="${HOLE_R}" data-hx="${gx}" data-hy="${gy}"/>`);
-    }
-  }
-  parts.push(`<g class="holes" aria-hidden="true">${holes.join('')}</g>`);
+  // 孔位：用图案平铺，250×100 也只是一个 rect，不生成上万个节点
+  parts.push(`<rect class="holes" x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#pcbHoles)" aria-hidden="true"/>`);
 
   // 行号 / 列号
   const marks = [];
@@ -201,7 +198,7 @@ function applyZoomSize() {
 }
 
 function setZoom(z) {
-  zoom = clamp(z, 0.35, 2.5);
+  zoom = clamp(z, 0.05, 2.5);
   applyZoomSize();
 }
 
@@ -211,8 +208,8 @@ function fitZoom() {
   const availH = canvasScroll.clientHeight - 56;
   if (availW <= 0 || availH <= 0) return;
   const z = Math.min(availW / gridW(), availH / gridH(), 1);
-  const minZoom = window.innerWidth < 700 ? 0.55 : 0.42;
-  setZoom(Math.max(minZoom, z));
+  // 大板（如 250×100）必须能缩到整板可见，下限放宽到 0.05
+  setZoom(Math.max(0.05, z));
 }
 
 /* ------------------------------ 元件绘制 ------------------------------ */
