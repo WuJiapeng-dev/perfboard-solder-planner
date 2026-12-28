@@ -759,9 +759,6 @@ svg {
 .contextbar::-webkit-scrollbar {
   display: none;
 }
-.contextbar[hidden] {
-  display: none;
-}
 
 .ctx-label {
   font-weight: 700;
@@ -843,9 +840,6 @@ svg {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.coach[hidden] {
-  display: none;
-}
 .coach::-webkit-scrollbar {
   display: none;
 }
@@ -896,12 +890,8 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  overflow: hidden;
   border-left: 1px solid var(--c-line);
   background: var(--c-surface);
-}
-.side-rail[hidden] {
-  display: none;
 }
 
 .rail-head {
@@ -1031,10 +1021,6 @@ svg {
   font-size: 10.5px;
   line-height: 1.5;
   color: var(--c-ink-4);
-}
-
-.rail-open-btn {
-  display: none;
 }
 
 /* ============================== 画布 ============================== */
@@ -1726,9 +1712,6 @@ svg {
   flex-direction: column;
   gap: 8px;
 }
-.bg-controls[hidden] {
-  display: none;
-}
 .range-row {
   display: flex;
   align-items: center;
@@ -1764,9 +1747,6 @@ svg {
   background: rgba(16, 28, 46, 0.38);
   backdrop-filter: blur(1.5px);
   animation: fade-in 160ms var(--ease);
-}
-.scrim[hidden] {
-  display: none;
 }
 
 /* ============================== 对话框 ============================== */
@@ -2107,9 +2087,6 @@ button.check-item::after {
     border-radius: 13px;
     box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
     overflow: hidden;
-  }
-  .side-rail[hidden] {
-    display: none;
   }
 
   .layout {

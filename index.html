@@ -769,9 +769,6 @@ svg {
 .contextbar::-webkit-scrollbar {
   display: none;
 }
-.contextbar[hidden] {
-  display: none;
-}
 
 .ctx-label {
   font-weight: 700;
@@ -853,9 +850,6 @@ svg {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.coach[hidden] {
-  display: none;
-}
 .coach::-webkit-scrollbar {
   display: none;
 }
@@ -906,12 +900,8 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  overflow: hidden;
   border-left: 1px solid var(--c-line);
   background: var(--c-surface);
-}
-.side-rail[hidden] {
-  display: none;
 }
 
 .rail-head {
@@ -1041,10 +1031,6 @@ svg {
   font-size: 10.5px;
   line-height: 1.5;
   color: var(--c-ink-4);
-}
-
-.rail-open-btn {
-  display: none;
 }
 
 /* ============================== 画布 ============================== */
@@ -1736,9 +1722,6 @@ svg {
   flex-direction: column;
   gap: 8px;
 }
-.bg-controls[hidden] {
-  display: none;
-}
 .range-row {
   display: flex;
   align-items: center;
@@ -1774,9 +1757,6 @@ svg {
   background: rgba(16, 28, 46, 0.38);
   backdrop-filter: blur(1.5px);
   animation: fade-in 160ms var(--ease);
-}
-.scrim[hidden] {
-  display: none;
 }
 
 /* ============================== 对话框 ============================== */
@@ -2117,9 +2097,6 @@ button.check-item::after {
     border-radius: 13px;
     box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
     overflow: hidden;
-  }
-  .side-rail[hidden] {
-    display: none;
   }
 
   .layout {
@@ -4506,10 +4483,6 @@ function afterChange(opts = {}) {
   scheduleSave();
 }
 
-function pushHistory(snap) {
-  pushUndo(snap);
-}
-
 /* ------------------------------ 元件操作 ------------------------------ */
 
 function placeComponent(def, x, y, rot) {
@@ -4663,16 +4636,6 @@ function applyPadAt(x, y) {
   return true;
 }
 
-function removePadAt(key) {
-  if (!state.pads[key]) return;
-  delete state.pads[key];
-  renderScene();
-  renderOverlay();
-  renderInspector();
-  renderNetList();
-  scheduleSave();
-}
-
 /* ------------------------------ 走线 ------------------------------ */
 
 function addManualTrace(kind, pts) {
@@ -4708,13 +4671,6 @@ function cancelDraftTrace() {
   draft = null;
   renderOverlay();
   renderContextBar();
-}
-
-function tryMoveTrace(t, dx, dy) {
-  const pts = t.pts.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-  if (pts.some((p) => p.x < 0 || p.y < 0 || p.x >= state.cols || p.y >= state.rows)) return false;
-  t.pts = pts;
-  return true;
 }
 
 /* ------------------------------ 自动布线 ------------------------------ */

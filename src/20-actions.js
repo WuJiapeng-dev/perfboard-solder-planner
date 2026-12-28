@@ -59,10 +59,6 @@ function afterChange(opts = {}) {
   scheduleSave();
 }
 
-function pushHistory(snap) {
-  pushUndo(snap);
-}
-
 /* ------------------------------ 元件操作 ------------------------------ */
 
 function placeComponent(def, x, y, rot) {
@@ -216,16 +212,6 @@ function applyPadAt(x, y) {
   return true;
 }
 
-function removePadAt(key) {
-  if (!state.pads[key]) return;
-  delete state.pads[key];
-  renderScene();
-  renderOverlay();
-  renderInspector();
-  renderNetList();
-  scheduleSave();
-}
-
 /* ------------------------------ 走线 ------------------------------ */
 
 function addManualTrace(kind, pts) {
@@ -261,13 +247,6 @@ function cancelDraftTrace() {
   draft = null;
   renderOverlay();
   renderContextBar();
-}
-
-function tryMoveTrace(t, dx, dy) {
-  const pts = t.pts.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-  if (pts.some((p) => p.x < 0 || p.y < 0 || p.x >= state.cols || p.y >= state.rows)) return false;
-  t.pts = pts;
-  return true;
 }
 
 /* ------------------------------ 自动布线 ------------------------------ */
