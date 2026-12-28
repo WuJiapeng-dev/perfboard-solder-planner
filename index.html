@@ -2856,7 +2856,43 @@ function normalizeState(raw) {
     ? raw.viewMode
     : (out.traces.length ? 'back' : 'front');
 
+  // 旧存档的 DIP 还是旧编号方向：按引脚号把引脚和焊盘一起迁到新位置
+  migrateLegacyDipPins(out);
+
   return out;
+}
+
+/** 旧版 DIP 引脚方向迁移：保持每个引脚号的网络，只把引脚/焊盘挪到正确位置 */
+function migrateLegacyDipPins(st) {
+  st.components.forEach((c) => {
+    if (c.kind !== 'dip' || !Array.isArray(c.basePins) || !c.basePins.length) return;
+    const next = dipPins(c.baseW, c.baseH);
+    const same = next.every((np) => {
+      const op = c.basePins.find((p) => p.num === np.num);
+      return op && op.dx === np.dx && op.dy === np.dy;
+    });
+    if (same) return;
+    const oldG = compGeomFor({ ...c, basePins: c.basePins });
+    const newG = compGeomFor({ ...c, basePins: next });
+    const moves = [];
+    newG.pins.forEach((np) => {
+      const op = oldG.pins.find((q) => q.num === np.num);
+      if (!op) return;
+      const oldKey = padKey(c.x + op.dx, c.y + op.dy);
+      const newKey = padKey(c.x + np.dx, c.y + np.dy);
+      const pad = st.pads[oldKey];
+      if (!pad || (pad.owner && pad.owner !== c.uid)) return;
+      moves.push({ oldKey, newKey, pad, num: np.num });
+    });
+    // 先全部取下再写入，避免引脚互换位置时互相覆盖
+    moves.forEach((m) => { delete st.pads[m.oldKey]; });
+    moves.forEach((m) => {
+      if (!st.pads[m.newKey]) {
+        st.pads[m.newKey] = { net: m.pad.net || '', source: 'pin', owner: c.uid, pin: m.num };
+      }
+    });
+    c.basePins = next;
+  });
 }
 
 /* ------------------------------ 持久化 ------------------------------ */
