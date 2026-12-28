@@ -381,6 +381,7 @@ function renderInspector() {
 function renderNetList() {
   if (!els.netList) return;
   const nets = collectNets();
+  refreshNetColors();
   if (highlightNet && !nets.some((n) => n.name === highlightNet)) highlightNet = null;
   els.netCount.textContent = String(nets.length);
   if (!nets.length) {
@@ -389,7 +390,7 @@ function renderNetList() {
   }
   els.netList.innerHTML = nets.map((n) => `
     <button class="net-row" type="button" data-net-row="${esc(n.name)}" aria-pressed="${highlightNet === n.name}">
-      <span class="net-dot" style="--h:${hueOf(n.name)}" aria-hidden="true"></span>
+      <span class="net-dot" style="--net:${netColor(n.name)}" aria-hidden="true"></span>
       <span class="net-name">${esc(n.name)}</span>
       <span class="net-count">${n.pads.length}</span>
     </button>`).join('');
@@ -1290,6 +1291,8 @@ function bindEvents() {
       t.net = normNet(el.value);
       renderScene();
       renderOverlay();
+      renderNetList();
+      renderContextBar();
       scheduleSave();
       return;
     }

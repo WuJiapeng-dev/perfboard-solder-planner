@@ -1603,8 +1603,7 @@ svg {
   height: 8px;
   flex: 0 0 8px;
   border-radius: 50%;
-  background: hsl(var(--h, 210) 62% 48%);
-  box-shadow: 0 0 0 2px hsl(var(--h, 210) 62% 48% / 0.14);
+  background: var(--net, var(--c-copper));
 }
 .net-name {
   flex: 1;

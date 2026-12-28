@@ -34,16 +34,43 @@ function py(y) { return MY + (y + 0.5) * PITCH; }
 function gridW() { return MX * 2 + state.cols * PITCH; }
 function gridH() { return MY * 2 + state.rows * PITCH; }
 
-function hueOf(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
-  return h;
+/* ------------------------------ 网络配色（唯一取色出口） ------------------------------
+   分类色板：[色相, 明度, 文字明度]。前 12 个是间隔 30° 的主色环，顺序上先拉开常见的 7 网以内；
+   后 12 个是错开 15° 的第二环，明度与相邻主色至少差 12%。起点取 12°，避开铜色（约 28°）。
+   明度按木色板面 ≥ 3:1、文字 ≥ 4.5:1 选取；超过 24 个网络才会重复。 */
+const NET_SAT = 68;
+const NET_PALETTE = [
+  [222, 50, 50], [12, 46, 42], [132, 34, 27], [282, 48, 48], [192, 36, 31], [312, 44, 42],
+  [72, 32, 25], [342, 44, 44], [162, 33, 27], [252, 52, 52], [102, 33, 27], [42, 38, 30],
+  [27, 26, 26], [207, 24, 24], [117, 48, 27], [327, 30, 30], [57, 50, 25], [267, 34, 34],
+  [177, 50, 26], [357, 30, 30], [87, 47, 26], [237, 35, 35], [147, 48, 27], [297, 30, 30]
+];
+let netSlots = new Map();
+
+/** 只由「排序后的当前网络名集合」决定分配，所以刷新、导入后颜色不变，也不用写进存档 */
+function refreshNetColors() {
+  const names = new Set();
+  Object.values(state.pads).forEach((p) => { if (p.net) names.add(p.net); });
+  state.traces.forEach((t) => { if (t.net) names.add(t.net); });
+  netSlots = new Map(Array.from(names).sort().map((n, i) => [n, NET_PALETTE[i % NET_PALETTE.length]]));
 }
+function netSlot(net) {
+  if (!netSlots.has(net)) refreshNetColors();
+  return netSlots.get(net) || NET_PALETTE[0];
+}
+const hsl = (h, l, s = NET_SAT) => `hsl(${h} ${s}% ${l}%)`;
 function netColor(net) {
-  return `hsl(${hueOf(net)} 60% 44%)`;
+  const [h, l] = netSlot(net);
+  return hsl(h, l);
 }
-function netColorSoft(net) {
-  return `hsl(${hueOf(net)} 68% 52% / 0.16)`;
+function netColorDark(net) {
+  const [h, l] = netSlot(net);
+  return hsl(h, Math.round(l * 0.55), 55);
+}
+/** 直接写在板面上的网络名文字用，保证小字对比度 */
+function netColorText(net) {
+  const [h, , t] = netSlot(net);
+  return hsl(h, t);
 }
 
 /* ------------------------------ 元件库定义 ------------------------------ */

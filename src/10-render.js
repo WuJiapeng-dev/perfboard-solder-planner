@@ -176,6 +176,7 @@ function renderAll() {
 }
 
 function renderScene() {
+  refreshNetColors();
   const compLayer = document.getElementById('layerComp');
   const padLayer = document.getElementById('layerPad');
   const solderLayer = document.getElementById('layerSolder');
@@ -479,8 +480,10 @@ function padsSVG() {
   Object.entries(state.pads).forEach(([k, p]) => {
     const { x, y } = parseKey(k);
     const cx = px(x), cy = py(y);
+    const fill = p.net ? netColor(p.net) : 'url(#pcbPadGrad)';
+    const rim = p.net ? netColorDark(p.net) : '#7f4519';
     out.push(`<g class="pad" data-key="${k}" data-net="${esc(p.net)}">
-      <circle cx="${f(cx)}" cy="${f(cy)}" r="${PAD_R}" fill="url(#pcbPadGrad)" stroke="#7f4519" stroke-width="1.1"/>
+      <circle cx="${f(cx)}" cy="${f(cy)}" r="${PAD_R}" fill="${fill}" stroke="${rim}" stroke-width="1.1"/>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="${PAD_R - 2.1}" fill="none" stroke="#e8c39a" stroke-opacity="0.35" stroke-width="0.9"/>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="3.1" fill="#5a3817"/>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="2.2" fill="#38230e"/>
@@ -522,12 +525,12 @@ function solderPalette(t) {
   if (state.solderColor === 'copper' || !t.net) {
     return { dark: '#6f3c10', base: '#b87333', light: '#dcae74', node: '#c98a4b' };
   }
-  const h = hueOf(t.net);
+  const [h, l] = netSlot(t.net);
   return {
-    dark: `hsl(${h} 55% 25%)`,
-    base: `hsl(${h} 62% 45%)`,
-    light: `hsl(${h} 78% 80%)`,
-    node: `hsl(${h} 62% 52%)`
+    dark: netColorDark(t.net),
+    base: netColor(t.net),
+    light: hsl(h, 80, 78),
+    node: hsl(h, l + 7)
   };
 }
 
@@ -778,7 +781,7 @@ function selectionSVG() {
     const { x, y } = parseKey(selection.key);
     s += `<circle cx="${f(px(x))}" cy="${f(py(y))}" r="11.5" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>`;
     s += textSVG(px(x), py(y) - 15, p.net || '未命名焊盘', {
-      size: 9, weight: 700, fill: p.net ? netColor(p.net) : '#64748b', stroke: '#f7f3e9', strokeWidth: 2.6
+      size: 9, weight: 700, fill: p.net ? netColorText(p.net) : '#64748b', stroke: '#f7f3e9', strokeWidth: 2.6
     });
   }
   return s;
@@ -806,7 +809,7 @@ function highlightSVG() {
     return `<g>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="10.8" fill="none" stroke="${color}" stroke-width="1.8" opacity="0.9"/>
       <circle cx="${f(cx)}" cy="${f(cy)}" r="12.5" fill="none" stroke="${color}" stroke-width="0.8" opacity="0.35"/>
-      ${textSVG(cx, cy - 14, highlightNet, { size: 8.5, weight: 700, fill: color, stroke: '#f7f3e9', strokeWidth: 2.6 })}
+      ${textSVG(cx, cy - 14, highlightNet, { size: 8.5, weight: 700, fill: netColorText(highlightNet), stroke: '#f7f3e9', strokeWidth: 2.6 })}
     </g>`;
   }).join('');
 }

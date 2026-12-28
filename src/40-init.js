@@ -53,6 +53,7 @@ function initApp() {
     get state() { return state; },
     get selection() { return selection; },
     get conflicts() { return conflictList; },
+    netColorOf: (name) => netColor(name),
     placeComponent,
     makeLib: (id) => LIB_BY_ID[id],
     autoRoute,
