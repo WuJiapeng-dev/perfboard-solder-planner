@@ -3212,6 +3212,7 @@ function buildShell() {
       <g id="layerComp"></g>
       <g id="layerWire"></g>
       <g id="layerPad"></g>
+      <g id="layerPinNum"></g>
       <g id="layerJumper"></g>
       <g id="layerOverlay"></g>
     </g>
@@ -3314,6 +3315,8 @@ function renderScene() {
   applyViewTransform();
   const wireLayer = document.getElementById('layerWire');
   if (wireLayer) wireLayer.innerHTML = state.viewMode === 'front' ? wireLayerSVG() : '';
+  const pinLayer = document.getElementById('layerPinNum');
+  if (pinLayer) pinLayer.innerHTML = pinNumbersSVG();
   applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
@@ -3822,6 +3825,44 @@ function renderOverlay() {
   layer.innerHTML = s;
 }
 
+/** 引脚编号：芯片（DIP）和 10 脚以上的封装常驻显示数字，方便对线 */
+function pinNumbersSVG() {
+  const parts = [];
+  state.components.forEach((c) => {
+    if (c.occupy) return;
+    const g = compGeom(c);
+    if (!(c.kind === 'dip' || g.pins.length >= 10)) return;
+    const x0 = MX + c.x * PITCH;
+    const y0 = MY + c.y * PITCH;
+    const chip = c.kind === 'dip';
+    g.pins.forEach((p) => {
+      const cx = x0 + (p.dx + 0.5) * PITCH;
+      const cy = y0 + (p.dy + 0.5) * PITCH;
+      let ox = 0, oy = 0;
+      if (chip) {
+        if (p.dy === 0) oy = PITCH * 0.38;
+        else if (p.dy === g.h - 1) oy = -PITCH * 0.38;
+        else if (p.dx === 0) ox = PITCH * 0.38;
+        else if (p.dx === g.w - 1) ox = -PITCH * 0.38;
+      } else if (g.h === 1) {
+        oy = c.y > 0 ? -PITCH * 0.42 : PITCH * 0.52;
+      } else {
+        if (p.dx === 0) ox = -PITCH * 0.4;
+        else if (p.dx === g.w - 1) ox = PITCH * 0.4;
+        if (p.dy === 0) oy = -PITCH * 0.36;
+        else if (p.dy === g.h - 1) oy = PITCH * 0.44;
+      }
+      parts.push(textSVG(cx + ox, cy + oy + 2.8, String(p.num == null ? '' : p.num), {
+        size: 9, weight: 700,
+        fill: chip ? '#e8eef7' : '#3f4c5f',
+        stroke: chip ? '#1b222b' : '#f7f3e9',
+        strokeWidth: 2.4
+      }));
+    });
+  });
+  return parts.join('');
+}
+
 function selectionSVG() {
   if (!selection) return '';
   let s = '';
@@ -3832,34 +3873,6 @@ function selectionSVG() {
     const x0 = MX + c.x * PITCH, y0 = MY + c.y * PITCH;
     const W = g.w * PITCH, H = g.h * PITCH;
     s += rectSVG(x0 - 2, y0 - 2, W + 4, H + 4, 7, 'none', 'stroke="#2563eb" stroke-width="1.7" stroke-dasharray="7 4"');
-    const showPins = c.kind === 'dip' || (c.kind !== 'seg' && c.kind !== 'matrix' && c.kind !== 'header' && g.pins.length >= 4);
-    if (showPins) {
-      const chip = c.kind === 'dip';
-      g.pins.forEach((p) => {
-        const cx = x0 + (p.dx + 0.5) * PITCH;
-        const cy = y0 + (p.dy + 0.5) * PITCH;
-        let ox = 0, oy = 0;
-        if (chip) {
-          if (p.dy === 0) oy = PITCH * 0.38;
-          else if (p.dy === g.h - 1) oy = -PITCH * 0.38;
-          else if (p.dx === 0) ox = PITCH * 0.38;
-          else if (p.dx === g.w - 1) ox = -PITCH * 0.38;
-        } else if (p.dy === 0 && p.dy === g.h - 1) {
-          oy = c.y > 0 ? -PITCH * 0.42 : PITCH * 0.52;
-        } else {
-          if (p.dx === 0) ox = -PITCH * 0.4;
-          else if (p.dx === g.w - 1) ox = PITCH * 0.4;
-          if (p.dy === 0) oy = -PITCH * 0.36;
-          else if (p.dy === g.h - 1) oy = PITCH * 0.44;
-        }
-        s += textSVG(cx + ox, cy + oy + 2.6, String(p.num == null ? '' : p.num), {
-          size: 8, weight: 700,
-          fill: chip ? '#e8eef7' : '#3f4c5f',
-          stroke: chip ? '#1b222b' : '#f7f3e9',
-          strokeWidth: 2.2
-        });
-      });
-    }
   } else if (selection.type === 'trace') {
     const t = state.traces.find((x) => x.uid === selection.uid);
     if (!t) return '';
