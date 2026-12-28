@@ -946,6 +946,11 @@ svg {
 #miniSvg.is-panning {
   cursor: grabbing;
 }
+#miniSvg.mirrored text {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .rail-hint {
   position: absolute;
   left: 7px;

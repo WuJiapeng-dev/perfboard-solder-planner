@@ -956,6 +956,11 @@ svg {
 #miniSvg.is-panning {
   cursor: grabbing;
 }
+#miniSvg.mirrored text {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .rail-hint {
   position: absolute;
   left: 7px;
@@ -3172,6 +3177,12 @@ const SVG_CSS = `
 #boardSvg .trace { cursor: inherit; }
 #boardSvg .conflict-ring { animation: pcb-pulse 1.9s ease-in-out infinite; }
 #boardSvg[data-view="back"] #layerWire { display: none; }
+/* 背面视图整体左右镜像；文字再翻一次，保证数字和编号还能正着读 */
+#boardSvg[data-view="back"] #mirrorRoot text {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
 #boardSvg .wire-link { pointer-events: none; }
 #boardSvg[data-tool="pad"], #boardSvg[data-tool="solder"], #boardSvg[data-tool="jumper"], #boardSvg[data-tool="occupy"], #boardSvg[data-tool="place"] { cursor: crosshair; }
 #boardSvg.ghost-mode #layerComp .comp-frame { stroke: rgba(100, 116, 139, 0.5); stroke-width: 1; stroke-dasharray: 4 3; }
@@ -3195,13 +3206,15 @@ function buildShell() {
   boardSvg.innerHTML = `
     <defs>${svgDefs()}</defs>
     <style>${SVG_CSS}</style>
-    ${boardLayerSVG()}
-    <g id="layerSolder"></g>
-    <g id="layerComp"></g>
-    <g id="layerWire"></g>
-    <g id="layerPad"></g>
-    <g id="layerJumper"></g>
-    <g id="layerOverlay"></g>
+    <g id="mirrorRoot">
+      ${boardLayerSVG()}
+      <g id="layerSolder"></g>
+      <g id="layerComp"></g>
+      <g id="layerWire"></g>
+      <g id="layerPad"></g>
+      <g id="layerJumper"></g>
+      <g id="layerOverlay"></g>
+    </g>
   `;
   applyZoomSize();
 }
@@ -3298,12 +3311,24 @@ function renderScene() {
   jumperLayer.innerHTML = state.traces.filter((t) => t.kind === 'jumper').map(traceSVG).join('');
   const svgEl = document.getElementById('boardSvg');
   if (svgEl) svgEl.dataset.view = state.viewMode === 'front' ? 'front' : 'back';
+  applyViewTransform();
   const wireLayer = document.getElementById('layerWire');
   if (wireLayer) wireLayer.innerHTML = state.viewMode === 'front' ? wireLayerSVG() : '';
   applyCompOpacity();
   conflictList = computeConflicts();
   updateStatus();
   renderMini();
+}
+
+/* 背面视图 = 从板子背面看过去：左右镜像（翻板子），y 不变 */
+function applyViewTransform() {
+  const root = document.getElementById('mirrorRoot');
+  if (!root) return;
+  if (state.viewMode === 'back') {
+    root.setAttribute('transform', `translate(${gridW()} 0) scale(-1 1)`);
+  } else {
+    root.removeAttribute('transform');
+  }
 }
 
 /* 元件整体不透明度：0 = 完全透明（只看得到焊盘与走线） */
@@ -3753,7 +3778,10 @@ function renderMini() {
     </pattern>
     <clipPath id="miniClip"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/></clipPath>
   </defs>`);
+  const mirrored = state.viewMode === 'back';
   p.push(`<g id="miniRoot" transform="${miniTf(W, H)}">`);
+  // 背面视图时侧板也跟着左右镜像，和主画布方向一致
+  if (mirrored) p.push(`<g id="miniMirror" transform="translate(${f(2 * (bx + bw / 2))} 0) scale(-1 1)">`);
   p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="#f6f0e2" stroke="#d9c9a9" stroke-width="1.4"/>`);
   if (state.sideBg && state.bg.data) {
     p.push(`<g clip-path="url(#miniClip)" opacity="${f(state.bg.opacity)}"><image href="${state.bg.data}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet"/></g>`);
@@ -3762,7 +3790,9 @@ function renderMini() {
   p.push(miniPadsSVG());
   p.push(state.traces.map(miniTraceSVG).join(''));
   p.push(state.components.map(miniCompSVG).join(''));
+  if (mirrored) p.push('</g>');
   p.push('</g>');
+  svg.classList.toggle('mirrored', mirrored);
 
   const pad = 6;
   svg.setAttribute('viewBox', `${bx - pad} ${by - pad} ${bw + pad * 2} ${bh + pad * 2}`);
@@ -5530,6 +5560,8 @@ function svgPointFromEvent(e) {
   const ctm = boardSvg.getScreenCTM();
   if (!ctm) return null;
   const p = pt.matrixTransform(ctm.inverse());
+  // 背面视图整体镜像过：把 viewBox 坐标反镜像回板子内容坐标
+  if (state.viewMode === 'back') return { x: gridW() - p.x, y: p.y };
   return { x: p.x, y: p.y };
 }
 

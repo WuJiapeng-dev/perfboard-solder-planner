@@ -505,6 +505,8 @@ function svgPointFromEvent(e) {
   const ctm = boardSvg.getScreenCTM();
   if (!ctm) return null;
   const p = pt.matrixTransform(ctm.inverse());
+  // 背面视图整体镜像过：把 viewBox 坐标反镜像回板子内容坐标
+  if (state.viewMode === 'back') return { x: gridW() - p.x, y: p.y };
   return { x: p.x, y: p.y };
 }
 
