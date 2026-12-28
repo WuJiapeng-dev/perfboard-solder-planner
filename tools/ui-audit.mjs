@@ -606,6 +606,7 @@ try {
     const g = '回归';
     await p.ev(`__perfboard.loadDemo()`);
     const s = await p.ev(`(() => { const s = __perfboard.state; return [s.components.length, Object.keys(s.pads).length, new Set(Object.values(s.pads).map((x) => x.net).filter(Boolean)).size, s.traces.length, s.traces.filter((t) => t.kind === 'solder').length, s.traces.filter((t) => t.kind === 'jumper').length].join('/'); })()`);
+    check(g, '载入示例后「背面」按钮与视图一致', await p.ev(`document.getElementById('btnViewBack').getAttribute('aria-pressed')`) === 'true');
     check(g, '示例 7/22/7/14（11 焊锡 + 3 飞线）', s === '7/22/7/14/11/3', s);
     await p.click('#btnCheck');
     const kv = await p.ev(`[document.querySelector('.check-summary strong').textContent, ...[...document.querySelectorAll('#checkBody .kv b')].map((e) => e.textContent)].join('/')`);

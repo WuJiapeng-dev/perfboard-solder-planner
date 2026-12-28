@@ -3658,6 +3658,8 @@ function renderAll() {
   renderScene();
   renderOverlay();
   updateStatus();
+  applyViewUI(); // 换板 / 载入示例会直接改 viewMode，按钮状态要跟上
+  syncRailUI();
 }
 
 function renderScene() {
