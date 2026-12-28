@@ -1883,6 +1883,10 @@ svg {
   line-height: 1.5;
   color: var(--c-ink-3);
 }
+.check-length {
+  font-size: 12px;
+  color: var(--c-ink-2);
+}
 .check-list {
   display: flex;
   flex-direction: column;
@@ -3418,6 +3422,16 @@ function distToSegment(p, a, b) {
   return Math.hypot(dx, dy);
 }
 
+/** 实际长度（格，1 格 = 2.54 mm）：焊锡线按正交步数，飞线按折线直线距离 */
+function traceGrid(t) {
+  if (t.kind !== 'jumper') return traceLength(t);
+  return t.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - t.pts[i].x, p.y - t.pts[i].y), 0);
+}
+const gridText = (g) => (Math.abs(g - Math.round(g)) < 1e-6 ? Math.round(g) : g.toFixed(1)) + ' 格';
+const mmText = (g) => `≈ ${(g * 2.54).toFixed(1)} mm`;
+const lengthText = (t) => `${gridText(traceGrid(t))} · ${mmText(traceGrid(t))}`;
+
+/** 曼哈顿长度，自动布线打分用 */
 function traceLength(t) {
   let n = 0;
   for (let i = 0; i < t.pts.length - 1; i++) {
@@ -3978,7 +3992,7 @@ function traceSVG(t) {
     t.pts.forEach((p) => {
       s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="${pal.node}" stroke="${pal.dark}" stroke-width="0.9"/>`;
     });
-    s += `<title>焊锡走线${netLabel} · ${traceLength(t)} 格</title></g>`;
+    s += `<title>焊锡走线${netLabel} · ${lengthText(t)}</title></g>`;
     return s;
   }
   const d = pathD(t.pts, 0);
@@ -3988,7 +4002,7 @@ function traceSVG(t) {
   [t.pts[0], t.pts[t.pts.length - 1]].forEach((p) => {
     s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>`;
   });
-  s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
+  s += `<title>飞线${netLabel} · ${lengthText(t)}</title></g>`;
   return s;
 }
 
@@ -5282,6 +5296,11 @@ function runDesignCheck() {
   return { conflicts: conflictList.slice(), unconnected, unnamed, nets, solder, jumper };
 }
 
+function totalLengthText(kind) {
+  const g = state.traces.filter((t) => t.kind === kind).reduce((n, t) => n + traceGrid(t), 0);
+  return `${mmText(g)}（${gridText(g)}）`;
+}
+
 function showDesignCheck() {
   clearLocate();
   const r = runDesignCheck();
@@ -5300,7 +5319,8 @@ function showDesignCheck() {
     <div class="kv"><b>${r.jumper}</b><span>飞线</span></div>
     <div class="kv"><b>${r.conflicts.length}</b><span>短路点</span></div>
     <div class="kv"><b>${r.unnamed}</b><span>未命名焊盘</span></div>
-  </div>`;
+  </div>
+  <p class="check-length">焊锡总长 ${totalLengthText('solder')} · 飞线总长 ${totalLengthText('jumper')}</p>`;
 
   if (r.conflicts.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>走线短路</span><span class="pill">${r.conflicts.length}</span></div>
@@ -5803,7 +5823,7 @@ function renderInspector() {
     html = `<div class="prop-head">
       <div class="prop-title">
         <span class="ref-badge ${isSolder ? 'is-copper' : 'is-blue'}">${isSolder ? '焊锡' : '飞线'}</span>
-        <div><strong>${isSolder ? '焊锡走线' : '飞线跨接'}</strong><small>${t.pts.length} 个点 · ${traceLength(t)} 格</small></div>
+        <div><strong>${isSolder ? '焊锡走线' : '飞线跨接'}</strong><small>${t.pts.length} 个点 · ${lengthText(t)}</small></div>
       </div>
       <button class="btn btn-danger-soft btn-icon btn-sm" type="button" data-act="delete" aria-label="删除走线">${ICON.trash}</button>
     </div>
@@ -6362,6 +6382,7 @@ function onPointerMove(e) {
     drag.moved = true;
     renderScene();
     renderOverlay();
+    renderInspector(); // 长度跟着折点实时更新
   }
 }
 

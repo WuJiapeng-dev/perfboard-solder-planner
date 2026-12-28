@@ -548,7 +548,7 @@ function traceSVG(t) {
     t.pts.forEach((p) => {
       s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3.5" fill="${pal.node}" stroke="${pal.dark}" stroke-width="0.9"/>`;
     });
-    s += `<title>焊锡走线${netLabel} · ${traceLength(t)} 格</title></g>`;
+    s += `<title>焊锡走线${netLabel} · ${lengthText(t)}</title></g>`;
     return s;
   }
   const d = pathD(t.pts, 0);
@@ -558,7 +558,7 @@ function traceSVG(t) {
   [t.pts[0], t.pts[t.pts.length - 1]].forEach((p) => {
     s += `<circle cx="${f(px(p.x))}" cy="${f(py(p.y))}" r="3" fill="#ffffff" stroke="#2563eb" stroke-width="1.7"/>`;
   });
-  s += `<title>飞线${netLabel} · ${traceLength(t)} 格</title></g>`;
+  s += `<title>飞线${netLabel} · ${lengthText(t)}</title></g>`;
   return s;
 }
 

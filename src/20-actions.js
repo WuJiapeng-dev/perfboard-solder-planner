@@ -891,6 +891,11 @@ function runDesignCheck() {
   return { conflicts: conflictList.slice(), unconnected, unnamed, nets, solder, jumper };
 }
 
+function totalLengthText(kind) {
+  const g = state.traces.filter((t) => t.kind === kind).reduce((n, t) => n + traceGrid(t), 0);
+  return `${mmText(g)}（${gridText(g)}）`;
+}
+
 function showDesignCheck() {
   clearLocate();
   const r = runDesignCheck();
@@ -909,7 +914,8 @@ function showDesignCheck() {
     <div class="kv"><b>${r.jumper}</b><span>飞线</span></div>
     <div class="kv"><b>${r.conflicts.length}</b><span>短路点</span></div>
     <div class="kv"><b>${r.unnamed}</b><span>未命名焊盘</span></div>
-  </div>`;
+  </div>
+  <p class="check-length">焊锡总长 ${totalLengthText('solder')} · 飞线总长 ${totalLengthText('jumper')}</p>`;
 
   if (r.conflicts.length) {
     html += `<div class="prop-section"><div class="prop-section-title"><span>走线短路</span><span class="pill">${r.conflicts.length}</span></div>

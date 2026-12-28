@@ -662,6 +662,16 @@ function distToSegment(p, a, b) {
   return Math.hypot(dx, dy);
 }
 
+/** 实际长度（格，1 格 = 2.54 mm）：焊锡线按正交步数，飞线按折线直线距离 */
+function traceGrid(t) {
+  if (t.kind !== 'jumper') return traceLength(t);
+  return t.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - t.pts[i].x, p.y - t.pts[i].y), 0);
+}
+const gridText = (g) => (Math.abs(g - Math.round(g)) < 1e-6 ? Math.round(g) : g.toFixed(1)) + ' 格';
+const mmText = (g) => `≈ ${(g * 2.54).toFixed(1)} mm`;
+const lengthText = (t) => `${gridText(traceGrid(t))} · ${mmText(traceGrid(t))}`;
+
+/** 曼哈顿长度，自动布线打分用 */
 function traceLength(t) {
   let n = 0;
   for (let i = 0; i < t.pts.length - 1; i++) {

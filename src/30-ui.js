@@ -349,7 +349,7 @@ function renderInspector() {
     html = `<div class="prop-head">
       <div class="prop-title">
         <span class="ref-badge ${isSolder ? 'is-copper' : 'is-blue'}">${isSolder ? '焊锡' : '飞线'}</span>
-        <div><strong>${isSolder ? '焊锡走线' : '飞线跨接'}</strong><small>${t.pts.length} 个点 · ${traceLength(t)} 格</small></div>
+        <div><strong>${isSolder ? '焊锡走线' : '飞线跨接'}</strong><small>${t.pts.length} 个点 · ${lengthText(t)}</small></div>
       </div>
       <button class="btn btn-danger-soft btn-icon btn-sm" type="button" data-act="delete" aria-label="删除走线">${ICON.trash}</button>
     </div>
@@ -908,6 +908,7 @@ function onPointerMove(e) {
     drag.moved = true;
     renderScene();
     renderOverlay();
+    renderInspector(); // 长度跟着折点实时更新
   }
 }
 
