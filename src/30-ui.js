@@ -471,7 +471,9 @@ function clearLocate() {
   clearTimeout(locateTimer);
   locateMark = null;
   const el = document.getElementById('locateMark');
-  if (el) el.remove();
+  if (!el) return;
+  el.parentNode.lastHTML = '';
+  el.remove();
 }
 
 function locateHole(x, y) {
@@ -1621,7 +1623,9 @@ function bindEvents() {
       return;
     }
     // 双击折点 → 删除该折点
-    const v = e.target.closest ? e.target.closest('.vertex') : null;
+    // 按下时做过 setPointerCapture，dblclick 的 target 恒为画布，要按坐标重新命中
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    const v = at ? at.closest('.vertex') : null;
     if (v && selection && selection.type === 'trace') {
       const t = state.traces.find((x) => x.uid === selection.uid);
       if (!t) return;
@@ -1653,12 +1657,10 @@ function bindEvents() {
       return;
     }
     // 双击走线 → 在最近的一段上插入折点
-    const trEl = e.target.closest ? e.target.closest('.trace') : null;
-    if (trEl) {
-      const t = state.traces.find((x) => x.uid === trEl.dataset.uid);
-      if (!t) return;
+    if (selection && selection.type === 'trace') {
       const p = svgPointFromEvent(e);
-      if (!p) return;
+      const t = p && hitTrace(p);
+      if (!t) return;
       const cell = cellFromPoint(p);
       if (!inBoard(cell)) return;
       selection = { type: 'trace', uid: t.uid };

@@ -201,6 +201,16 @@ async function openPage(w, h, touch = false) {
       await s('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
       await sleep(40);
     },
+    async drag(a, b) {
+      await s('Input.dispatchMouseEvent', { type: 'mousePressed', ...a, button: 'left', clickCount: 1 });
+      for (const k of [0.3, 0.7, 1]) await s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, button: 'left', buttons: 1 });
+    },
+    async drop(b) { await s('Input.dispatchMouseEvent', { type: 'mouseReleased', ...b, button: 'left', clickCount: 1 }); await sleep(40); },
+    async dbl(x, y) {
+      const q = await page.ev(`__h.hole(${x},${y})`);
+      for (const clickCount of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, ...q, button: 'left', clickCount });
+      await sleep(40);
+    },
     async click(sel) {
       if (!(await page.ev(`__h.hit(${JSON.stringify(sel)})`))) throw new Error('点不到 ' + sel);
       const r = await page.ev(`__h.rect(${JSON.stringify(sel)})`);
@@ -432,6 +442,7 @@ try {
     await p.ev(`document.querySelector('[data-net-row="GND"]').click()`);
     await scan('网络高亮');
     await p.click('#btnViewFront');
+    await sleep(300); // 等按钮配色过渡结束
     await scan('示例正面');
     await p.click('#btnCheck');
     await sleep(300);
@@ -606,6 +617,7 @@ try {
     const g = '回归';
     await p.ev(`__perfboard.loadDemo()`);
     const s = await p.ev(`(() => { const s = __perfboard.state; return [s.components.length, Object.keys(s.pads).length, new Set(Object.values(s.pads).map((x) => x.net).filter(Boolean)).size, s.traces.length, s.traces.filter((t) => t.kind === 'solder').length, s.traces.filter((t) => t.kind === 'jumper').length].join('/'); })()`);
+    check(g, '示例按钮文案统一', await p.ev(`document.getElementById('btnDemo').textContent === '载入 NE555 示例' && document.getElementById('btnCoachDemo').getAttribute('aria-label') === '载入 NE555 示例' && __toastLog.some((t) => t.text === '已载入 NE555 示例，可点元件查看引脚网络')`));
     check(g, '载入示例后「背面」按钮与视图一致', await p.ev(`document.getElementById('btnViewBack').getAttribute('aria-pressed')`) === 'true');
     check(g, '示例 7/22/7/14（11 焊锡 + 3 飞线）', s === '7/22/7/14/11/3', s);
     await p.click('#btnCheck');
@@ -634,6 +646,23 @@ try {
     await p.key('q', 'KeyQ', 81);
     await p.hole(4, 2); await p.key('Delete', 'Delete', 46);
     check(g, '点选走线 + Delete 删除', await p.ev(`__perfboard.state.traces.length`) === 0);
+    for (const mode of ['front', 'back']) {
+      await p.ev(`__perfboard.testReset(30, 20); __perfboard.setViewMode('${mode}'); __perfboard.addManualTrace('jumper', [{ x: 10, y: 10 }, { x: 16, y: 10 }])`);
+      const pts = () => p.ev(`__perfboard.state.traces[0].pts.map((q) => q.x + ',' + q.y).join(' ')`);
+      const len = () => p.ev(`document.querySelector('#inspector .prop-title small').textContent`);
+      await p.dbl(13, 10);
+      const ins = await pts();
+      const from = await p.ev('__h.hole(13,10)'), to = await p.ev('__h.hole(13,14)');
+      await p.drag(from, to);
+      const live = await len();
+      await p.drop(to);
+      const moved = await pts();
+      await p.dbl(13, 14);
+      const del = await pts();
+      check(g, `${mode}：双击增删折点、拖动折点`, ins === '10,10 13,10 16,10' && moved === '10,10 13,14 16,10' && del === '10,10 16,10', [ins, moved, del].join(' → '));
+      check(g, `${mode}：拖动中长度实时更新`, live.includes('10 格 · ≈ 25.4 mm') && (await len()).includes('6 格 · ≈ 15.2 mm'), live);
+    }
+    await p.ev(`__perfboard.testReset(30, 20)`);
     const kp = await p.ev(`(() => { const c = __perfboard.placeComponent(__perfboard.makeLib('resistor'), 5, 5, 0); return c.uid; })()`);
     await p.key('ArrowRight', 'ArrowRight', 39); await p.key('f', 'KeyF', 70);
     check(g, '方向键微调 + F 旋转', await p.ev(`(() => { const c = __perfboard.state.components.find((x) => x.uid === '${kp}'); return c.x + ',' + c.rot; })()`) === '6,90');

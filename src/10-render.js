@@ -720,6 +720,9 @@ function renderOverlay() {
   s += occupyPreviewSVG();
   s += draftSVG();
   s += locateSVG();
+  // 内容没变就不重建：按下时把指针下的节点换掉，浏览器就不会再派发 click / dblclick
+  if (layer.lastHTML === s) return;
+  layer.lastHTML = s;
   layer.innerHTML = s;
 }
 
